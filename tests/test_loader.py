@@ -44,6 +44,22 @@ def test_xlsx_preserves_names_coordinates_and_raw_values(tmp_path):
     assert dump[0]["rows"][0]["cells"]["C"] == "2025-01-02T03:04:00"
 
 
+def test_xlsx_detects_only_real_percentages_in_first_format_section(tmp_path):
+    path = tmp_path / "formats.xlsx"
+    book = Workbook()
+    for column, number_format in enumerate(
+        ("#,##0%", "0.0%;[Red]-0.0%", "0.00%_)", '0";%"', '0";"%', r"0\%", "0;0%", "0_%"),
+        1,
+    ):
+        cell = book.active.cell(1, column, 0.7)
+        cell.number_format = number_format
+    book.save(path)
+    book.close()
+
+    (sheet,) = load_sheets(path)
+    assert sheet.rows[0].percentage_columns == ("A", "B", "C", "E")
+
+
 def test_only_oversized_reference_sheets_are_omitted_from_prompts(tmp_path):
     path = tmp_path / "trial.xlsx"
     book = Workbook()

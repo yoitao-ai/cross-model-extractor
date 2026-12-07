@@ -10,12 +10,23 @@ from typing import Any
 
 from openpyxl import load_workbook
 from openpyxl.utils.cell import get_column_letter
+from openpyxl.worksheet.formula import ArrayFormula, DataTableFormula
 
-from .models import CatalogItem, SourceRow, SourceSheet
+from .models import CatalogItem, CellValue, SourceRow, SourceSheet
 
 SUPPORTED_SUFFIXES = {".csv", ".xlsx"}
 REFERENCE_NAMES = re.compile(r"^(catalog|dictionary|lookup|reference)(?:$|[ _:-])", re.I)
-PERCENT_FORMAT = re.compile(r"[0#]+(?:\.[0#]+)?%")
+PERCENT_FORMAT = re.compile(
+    r"""
+    (?:
+        "[^"]*"        # quoted literal
+        | \[[^]]*\]    # locale, condition, or color
+        | [\\_*].      # escaped, padded, or repeated character
+        | [^";%\[\\_*] # ordinary characters before the section separator
+    )*%
+    """,
+    re.VERBOSE,
+)
 
 
 def load_sheets(path: Path) -> tuple[SourceSheet, ...]:
@@ -45,7 +56,7 @@ def load_sheets(path: Path) -> tuple[SourceSheet, ...]:
             rows = []
             for number, row in enumerate(worksheet.iter_rows(), 1):
                 cells = {
-                    get_column_letter(column): cell.value
+                    get_column_letter(column): _cell_value(cell.value)
                     for column, cell in enumerate(row, 1)
                     if cell.value is not None
                 }
@@ -55,7 +66,7 @@ def load_sheets(path: Path) -> tuple[SourceSheet, ...]:
                         for cell in row
                         if isinstance(cell.value, (int, float))
                         and not isinstance(cell.value, bool)
-                        and PERCENT_FORMAT.fullmatch(cell.number_format)
+                        and PERCENT_FORMAT.match(cell.number_format)
                     )
                     rows.append(SourceRow(number, cells, percentages))
             sheets.append(
@@ -66,6 +77,16 @@ def load_sheets(path: Path) -> tuple[SourceSheet, ...]:
         return tuple(sheets)
     finally:
         workbook.close()
+
+
+def _cell_value(value: object) -> CellValue:
+    if isinstance(value, (str, int, float, date, time, timedelta)):
+        return value
+    if isinstance(value, ArrayFormula):
+        return value.text if value.text is not None else f"ArrayFormula({value.ref})"
+    if isinstance(value, DataTableFormula):
+        return f"DataTableFormula({dict(value)})"
+    return str(value)
 
 
 def load_catalog(path: Path) -> tuple[CatalogItem, ...]:

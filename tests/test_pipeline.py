@@ -1,8 +1,13 @@
+import csv
 import json
+import stat
 from dataclasses import replace
 
 import pytest
+from openpyxl import Workbook
+from openpyxl.worksheet.formula import ArrayFormula, DataTableFormula
 
+from cross_model_extractor.loader import load_sheets, make_sheet_dump
 from cross_model_extractor.models import Status, TokenUsage
 from cross_model_extractor.pipeline import BatchRunner, TokenPrice
 from cross_model_extractor.providers import ProviderError, ScriptedProvider
@@ -45,6 +50,20 @@ def test_checkpoint_reuses_completed_files_without_new_usage(example, tmp_path):
     assert resumed["summary"]["ledger"] == produced["summary"]["ledger"]
     assert resumed["summary"]["current_run_ledger"]["attempts"] == 0
     assert json.loads(output.read_text())["documents"][0]["checkpoint_hit"]
+
+
+def test_report_and_checkpoint_follow_standard_file_permissions(example, tmp_path):
+    reference = tmp_path / "standard.txt"
+    reference.touch()
+    expected_mode = stat.S_IMODE(reference.stat().st_mode)
+
+    output = tmp_path / "report.json"
+    runner, _ = runner_for(example)
+    runner.run_batch([example.path], output)
+
+    (checkpoint,) = (tmp_path / ".report-checkpoints").glob("*.json")
+    assert stat.S_IMODE(output.stat().st_mode) == expected_mode
+    assert stat.S_IMODE(checkpoint.stat().st_mode) == expected_mode
 
 
 def test_force_reruns_even_when_a_checkpoint_matches(example, tmp_path):
@@ -146,3 +165,56 @@ def test_corrupt_workbook_reports_source_failure_without_provider_calls(example,
     assert issue["code"] == "SOURCE_READ_ERROR"
     assert report["documents"][0]["decision"]["status"] == Status.NEEDS_REVIEW
     assert calls == ["A", "B"]
+
+
+def test_workbook_with_array_and_data_table_formulas_is_reported(example, tmp_path):
+    path = tmp_path / "formulas.xlsx"
+    workbook = Workbook()
+    worksheet = workbook.active
+    worksheet.title = example.sheets[0].name
+    with example.path.open(encoding="utf-8", newline="") as stream:
+        for row in csv.reader(stream):
+            worksheet.append(row)
+    worksheet["F1"] = ArrayFormula("F1:F2", "=SUM(1,2)")
+    worksheet["G1"] = DataTableFormula("G1:G2", r1="A10")
+    workbook.save(path)
+    workbook.close()
+
+    (sheet,) = load_sheets(path)
+    cells = sheet.rows[0].cells
+    assert cells["F"] == "=SUM(1,2)"
+    assert isinstance(cells["G"], str) and "A10" in cells["G"]
+
+    runner, calls = runner_for(example)
+    output = tmp_path / "report.json"
+    runner.run_batch([path], output)
+
+    (document,) = json.loads(output.read_text())["documents"]
+    assert document["decision"]["status"] == Status.AUTO_PASS
+    assert document["sheets"][0]["rows"][0]["cells"] == cells
+    assert calls == ["A", "B"]
+
+
+def test_source_dump_type_error_does_not_stop_batch_or_get_checkpointed(
+    example, tmp_path, monkeypatch
+):
+    bad = tmp_path / "bad.csv"
+    bad.write_bytes(example.path.read_bytes())
+
+    def dump(sheets):
+        if sheets[0].name == bad.stem:
+            raise TypeError("Unsupported JSON value")
+        return make_sheet_dump(sheets)
+
+    monkeypatch.setattr("cross_model_extractor.pipeline.make_sheet_dump", dump)
+    runner, calls = runner_for(example)
+    output = tmp_path / "report.json"
+    runner.run_batch([bad, example.path], output)
+
+    failed, passed = json.loads(output.read_text())["documents"]
+    assert failed["decision"]["status"] == Status.NEEDS_REVIEW
+    assert failed["decision"]["reasons"] == ["SOURCE_READ_ERROR"]
+    assert passed["decision"]["status"] == Status.AUTO_PASS
+    assert calls == ["A", "B"]
+    (checkpoint,) = (tmp_path / ".report-checkpoints").glob("*.json")
+    assert json.loads(checkpoint.read_text())["document"]["file"] == example.path.name

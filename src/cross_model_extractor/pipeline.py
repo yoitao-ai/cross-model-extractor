@@ -33,7 +33,7 @@ from .reconciler import DEFAULT_CONFIDENCE, ModelRun, reconcile
 from .verifier import DEFAULT_TOLERANCE, index_source
 
 SCHEMA_VERSION = 1
-CHECKPOINT_VERSION = 1
+CHECKPOINT_VERSION = 2
 
 
 @dataclass(frozen=True)
@@ -74,9 +74,12 @@ class BatchRunner:
     def run_document(self, path: Path) -> DocumentReport:
         try:
             sheets = load_sheets(path)
+            source = index_source(sheets, self.catalog, self.tolerance)
+            dump = "" if source.failures else make_sheet_dump(sheets)
         except (
             OSError,
             ValueError,
+            TypeError,
             KeyError,
             csv.Error,
             InvalidFileException,
@@ -100,8 +103,6 @@ class BatchRunner:
                     ReconciliationDecision(Status.NEEDS_REVIEW, ("SOURCE_READ_ERROR",))
                 ),
             )
-        source = index_source(sheets, self.catalog, self.tolerance)
-        dump = "" if source.failures else make_sheet_dump(sheets)
         decision, runs = reconcile(
             dump, self.catalog, source, *self.providers, threshold=self.threshold
         )
@@ -142,7 +143,6 @@ class BatchRunner:
         *,
         force: bool = False,
         checkpoints: bool = True,
-        checkpoint_key: str = "",
         injected_errors: Sequence[InjectedErrorReport] = (),
     ) -> BatchReport:
         if not paths or any(path.suffix.lower() not in SUPPORTED_SUFFIXES for path in paths):
@@ -152,7 +152,7 @@ class BatchRunner:
         if any(path.resolve() == output.resolve() for path in paths):
             raise ValueError("The report path must differ from the source files.")
         folder = output.parent / f".{output.stem}-checkpoints"
-        configuration = self._configuration_fingerprint(checkpoint_key) if checkpoints else b""
+        configuration = self._configuration_fingerprint() if checkpoints else b""
         documents = []
         for path in paths:
             state_path = None
@@ -170,7 +170,7 @@ class BatchRunner:
                 state_path is not None
                 and fingerprint is not None
                 and document["decision"]["status"] != Status.MODEL_INCOMPLETE
-                and document["decision"]["reasons"] != ("SOURCE_READ_ERROR",)
+                and "SOURCE_READ_ERROR" not in document["decision"]["reasons"]
                 and fingerprint == _source_fingerprint(path, configuration)
             ):
                 _write_json(state_path, {"fingerprint": fingerprint, "document": document})
@@ -201,7 +201,7 @@ class BatchRunner:
         write_report(output, report)
         return report
 
-    def _configuration_fingerprint(self, key: str) -> bytes:
+    def _configuration_fingerprint(self) -> bytes:
         return json.dumps(
             {
                 "checkpoint_version": CHECKPOINT_VERSION,
@@ -217,7 +217,6 @@ class BatchRunner:
                 "tolerance": self.tolerance,
                 "prices": {role: asdict(price) for role, price in self.prices.items()},
                 "prompt": PROMPT,
-                "key": key,
             },
             sort_keys=True,
         ).encode()
@@ -282,16 +281,11 @@ def write_report(path: Path, report: BatchReport) -> None:
 
 def _write_json(path: Path, payload: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(
-        mode="w", encoding="utf-8", dir=path.parent, delete=False
-    ) as stream:
-        temporary = Path(stream.name)
-        try:
+    with tempfile.TemporaryDirectory(dir=path.parent) as folder:
+        temporary = Path(folder) / "payload.json"
+        with temporary.open("w", encoding="utf-8") as stream:
             json.dump(
                 payload, stream, indent=2, ensure_ascii=False, allow_nan=False, default=json_value
             )
             stream.write("\n")
-            stream.close()
-            temporary.replace(path)
-        finally:
-            temporary.unlink(missing_ok=True)
+        temporary.replace(path)
