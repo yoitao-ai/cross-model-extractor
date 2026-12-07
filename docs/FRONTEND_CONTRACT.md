@@ -43,8 +43,9 @@ Treat report text and cells as data and render them with text APIs such as `text
 A CSV sheet uses the filename stem. Blank source rows and empty cells may be absent. Cells
 are keyed by column letters such as `A` and `AA` and hold strings, numbers, or booleans.
 Dates and times serialize as ISO strings, and durations as strings. Formula cells contain
-their original expression. For a column in `percentage_columns`, the XLSX raw numeric value
-is a fraction, so a cell holding `0.7` represents `70%`.
+their original expression when available. XLSX data table formulas are represented by text
+describing their range and attributes. For a column in `percentage_columns`, the XLSX raw
+numeric value is a fraction, so a cell holding `0.7` represents `70%`.
 
 Source failures may leave `runs` empty. Provider failures leave that run's `output` and
 `checks` null. `attempts` is ordered, with the retry directly after a transient error.
@@ -82,10 +83,11 @@ components to `row` on the formula's `sheet`.
 
 `summary.ledger` totals the documents in the report, including checkpoint hits.
 `current_run_ledger` totals fresh attempts only. `processed_files` plus
-`checkpoint_hits` equals `total_files`. An attempt cost is null if usage or prices are
-unavailable. Totals sum known token counts and cost estimates. `unpriced_attempts` is the
-number of attempts with missing usage or prices. The offline providers return fictional
-token counts and use zero rates. A reported estimate is not a provider invoice.
+`checkpoint_hits` equals `total_files`. Missing or invalid provider usage is reported as null.
+An attempt cost is null if usage or prices are unavailable. Totals sum known token counts
+and cost estimates. `unpriced_attempts` is the number of attempts with missing usage or prices.
+The offline providers return fictional token counts and use zero rates. A reported estimate
+is not a provider invoice.
 
 The three sample injections are `wrong_quantity`, `dropped_component_row`, and
 `wrong_parent_code`. Each has a full nested document report. Display its actual decision

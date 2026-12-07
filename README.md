@@ -32,7 +32,7 @@ The report also records three injected model errors.
 root and open it:
 
 ```sh
-python3 -m http.server 8000   # then open http://127.0.0.1:8000/viewer/
+python3 -m http.server 8000 --bind 127.0.0.1   # then open http://127.0.0.1:8000/viewer/
 ```
 
 The page loads `examples/output/report.json` automatically. To inspect another run, drag a
@@ -51,7 +51,8 @@ so open the page over HTTP. The viewer reads the data interface in
 Set `OPENAI_API_KEY` in your environment. Set `OPENAI_BASE_URL` for a compatible Chat
 Completions endpoint, including its API prefix if applicable. Use three model IDs supported
 by that endpoint. The endpoint receives the source and catalog, so share only files it is
-authorized to process. Use an HTTPS endpoint for calls over a network.
+authorized to process. Remote endpoints require HTTPS. Plain HTTP is allowed for
+`localhost`, `127.0.0.1`, and `[::1]`.
 
 ```sh
 cross-model-extractor run inputs/ --catalog catalog.csv \
@@ -78,11 +79,11 @@ flowchart TD
     V -->|Hard failure| H[NEEDS_REVIEW]
     V -->|Source checks pass| A[Run Models A and B independently]
     A -->|Hard failure in an extraction| H
-    A -->|Model fails after allowed retry| I[MODEL_INCOMPLETE]
+    A -->|Model fails after any allowed retry| I[MODEL_INCOMPLETE]
     A -->|Agreement, confidence and source checks pass| P[AUTO_PASS]
     A -->|Disagreement, low confidence or missing rows| C[Run Model C on the original input]
     C -->|High confidence and agrees with a verified initial result| R[AUTO_PASS_AFTER_RECHECK]
-    C -->|Model fails after allowed retry| I
+    C -->|Model fails after any allowed retry| I
     C -->|Hard failure or no verified agreement| H
 ```
 
