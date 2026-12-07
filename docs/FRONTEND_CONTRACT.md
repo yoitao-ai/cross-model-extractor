@@ -7,15 +7,16 @@ Nullable values are JSON `null`. Counts and one-based spreadsheet row numbers ar
 
 ## Loading
 
-When serving the repository root over HTTP, the page at `viewer/` can fetch
-`../examples/output/report.json`. Check the HTTP status and parse the body as JSON.
-Also accept a local report through a file picker and drag-and-drop. Read the selected file
-with `File.text()` and pass the parsed object to the same renderer. Only the newest load,
-sample or local, may replace the report or show an error. Refuse unsupported schema versions
-and show a readable, path-specific message if parsing or shape validation fails, keeping the
-current report. The file picker and drag-and-drop need the JavaScript module to run, and
-browsers block modules on `file:` URLs, so serve the page over HTTP.
-Treat report text and cells as data and render them with text APIs such as `textContent`.
+From the repository root, run `cd viewer && npm install && npm run dev` and open the
+loopback URL printed by Vite. The React viewer checks the HTTP status and loads the
+committed sample as JSON from `/examples/output/report.json`. To inspect a different
+report, use the local file picker or drag and drop the report onto the page. The viewer
+reads the selected file with `File.text()` and validates it against the same schema.
+Only the newest load may replace the report or show an error. If that load fails to
+parse or validate, including an unsupported schema version, the viewer keeps the current
+report and shows a readable error with the JSON field path when available. Report text
+and cells are rendered as plain text. Serve the page over HTTP so the browser can load
+its JavaScript modules.
 
 ## Object shapes
 
