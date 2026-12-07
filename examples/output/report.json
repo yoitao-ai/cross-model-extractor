@@ -1,0 +1,1565 @@
+{
+  "schema_version": 1,
+  "summary": {
+    "total_files": 4,
+    "processed_files": 4,
+    "checkpoint_hits": 0,
+    "status_counts": {
+      "AUTO_PASS": 2,
+      "AUTO_PASS_AFTER_RECHECK": 1,
+      "NEEDS_REVIEW": 1,
+      "MODEL_INCOMPLETE": 0
+    },
+    "ledger": {
+      "attempts": 7,
+      "input_tokens": 1470,
+      "output_tokens": 630,
+      "estimated_cost_usd": 0.0,
+      "unpriced_attempts": 0
+    },
+    "current_run_ledger": {
+      "attempts": 7,
+      "input_tokens": 1470,
+      "output_tokens": 630,
+      "estimated_cost_usd": 0.0,
+      "unpriced_attempts": 0
+    }
+  },
+  "documents": [
+    {
+      "file": "01_standard.csv",
+      "sheets": [
+        {
+          "name": "01_standard",
+          "rows": [
+            {
+              "number": 1,
+              "cells": {
+                "A": "Harbor Botanical Works"
+              },
+              "percentage_columns": []
+            },
+            {
+              "number": 2,
+              "cells": {
+                "A": "Formula Code",
+                "B": "F-101"
+              },
+              "percentage_columns": []
+            },
+            {
+              "number": 3,
+              "cells": {
+                "A": "Item Code",
+                "B": "Item Name",
+                "C": "Parts"
+              },
+              "percentage_columns": []
+            },
+            {
+              "number": 4,
+              "cells": {
+                "A": "I-201",
+                "B": "Oat Base",
+                "C": "55"
+              },
+              "percentage_columns": []
+            },
+            {
+              "number": 5,
+              "cells": {
+                "A": "I-202",
+                "B": "Mint Leaf",
+                "C": "30"
+              },
+              "percentage_columns": []
+            },
+            {
+              "number": 6,
+              "cells": {
+                "A": "I-203",
+                "B": "Lemon Peel",
+                "C": "15"
+              },
+              "percentage_columns": []
+            },
+            {
+              "number": 7,
+              "cells": {
+                "A": "Total",
+                "C": "100"
+              },
+              "percentage_columns": []
+            }
+          ],
+          "is_reference": false
+        }
+      ],
+      "source_failures": [],
+      "runs": [
+        {
+          "role": "A",
+          "model": "offline-a",
+          "attempts": [
+            {
+              "outcome": "ok",
+              "error": null,
+              "usage": {
+                "input_tokens": 210,
+                "output_tokens": 90
+              },
+              "estimated_cost_usd": 0.0
+            }
+          ],
+          "output": {
+            "model": "offline-a",
+            "confidence": 95,
+            "formulas": [
+              {
+                "sheet": "01_standard",
+                "parent_cell": "B2",
+                "parent_code": "F-101",
+                "components": [
+                  {
+                    "row": 4,
+                    "code": "I-201",
+                    "parts": 55
+                  },
+                  {
+                    "row": 5,
+                    "code": "I-202",
+                    "parts": 30
+                  },
+                  {
+                    "row": 6,
+                    "code": "I-203",
+                    "parts": 15
+                  }
+                ]
+              }
+            ],
+            "usage": {
+              "input_tokens": 210,
+              "output_tokens": 90
+            }
+          },
+          "checks": {
+            "hard_failures": [],
+            "missing_rows": [],
+            "passed": true
+          }
+        },
+        {
+          "role": "B",
+          "model": "offline-b",
+          "attempts": [
+            {
+              "outcome": "ok",
+              "error": null,
+              "usage": {
+                "input_tokens": 210,
+                "output_tokens": 90
+              },
+              "estimated_cost_usd": 0.0
+            }
+          ],
+          "output": {
+            "model": "offline-b",
+            "confidence": 95,
+            "formulas": [
+              {
+                "sheet": "01_standard",
+                "parent_cell": "B2",
+                "parent_code": "F-101",
+                "components": [
+                  {
+                    "row": 4,
+                    "code": "I-201",
+                    "parts": 55
+                  },
+                  {
+                    "row": 5,
+                    "code": "I-202",
+                    "parts": 30
+                  },
+                  {
+                    "row": 6,
+                    "code": "I-203",
+                    "parts": 15
+                  }
+                ]
+              }
+            ],
+            "usage": {
+              "input_tokens": 210,
+              "output_tokens": 90
+            }
+          },
+          "checks": {
+            "hard_failures": [],
+            "missing_rows": [],
+            "passed": true
+          }
+        }
+      ],
+      "decision": {
+        "status": "AUTO_PASS",
+        "reasons": [
+          "INITIAL_CONSENSUS"
+        ],
+        "selected_role": "A",
+        "formulas": [
+          {
+            "sheet": "01_standard",
+            "parent_cell": "B2",
+            "parent_code": "F-101",
+            "components": [
+              {
+                "row": 4,
+                "code": "I-201",
+                "parts": 55
+              },
+              {
+                "row": 5,
+                "code": "I-202",
+                "parts": 30
+              },
+              {
+                "row": 6,
+                "code": "I-203",
+                "parts": 15
+              }
+            ]
+          }
+        ]
+      },
+      "checkpoint_hit": false,
+      "ledger": {
+        "attempts": 2,
+        "input_tokens": 420,
+        "output_tokens": 180,
+        "estimated_cost_usd": 0.0,
+        "unpriced_attempts": 0
+      }
+    },
+    {
+      "file": "02_shifted.csv",
+      "sheets": [
+        {
+          "name": "02_shifted",
+          "rows": [
+            {
+              "number": 1,
+              "cells": {
+                "A": "Harbor Botanical Works"
+              },
+              "percentage_columns": []
+            },
+            {
+              "number": 2,
+              "cells": {
+                "B": "Formula Code",
+                "C": "F-102"
+              },
+              "percentage_columns": []
+            },
+            {
+              "number": 3,
+              "cells": {
+                "A": "Production notes"
+              },
+              "percentage_columns": []
+            },
+            {
+              "number": 5,
+              "cells": {
+                "C": "Item Code",
+                "D": "Item Name",
+                "F": "Parts"
+              },
+              "percentage_columns": []
+            },
+            {
+              "number": 6,
+              "cells": {
+                "C": "I-201",
+                "D": "Oat Base",
+                "F": "70%"
+              },
+              "percentage_columns": []
+            },
+            {
+              "number": 7,
+              "cells": {
+                "C": "I-204",
+                "D": "Cedar Leaf",
+                "F": "30%"
+              },
+              "percentage_columns": []
+            }
+          ],
+          "is_reference": false
+        }
+      ],
+      "source_failures": [],
+      "runs": [
+        {
+          "role": "A",
+          "model": "offline-a",
+          "attempts": [
+            {
+              "outcome": "ok",
+              "error": null,
+              "usage": {
+                "input_tokens": 210,
+                "output_tokens": 90
+              },
+              "estimated_cost_usd": 0.0
+            }
+          ],
+          "output": {
+            "model": "offline-a",
+            "confidence": 95,
+            "formulas": [
+              {
+                "sheet": "02_shifted",
+                "parent_cell": "C2",
+                "parent_code": "F-102",
+                "components": [
+                  {
+                    "row": 6,
+                    "code": "I-201",
+                    "parts": 70
+                  },
+                  {
+                    "row": 7,
+                    "code": "I-204",
+                    "parts": 30
+                  }
+                ]
+              }
+            ],
+            "usage": {
+              "input_tokens": 210,
+              "output_tokens": 90
+            }
+          },
+          "checks": {
+            "hard_failures": [],
+            "missing_rows": [],
+            "passed": true
+          }
+        },
+        {
+          "role": "B",
+          "model": "offline-b",
+          "attempts": [
+            {
+              "outcome": "ok",
+              "error": null,
+              "usage": {
+                "input_tokens": 210,
+                "output_tokens": 90
+              },
+              "estimated_cost_usd": 0.0
+            }
+          ],
+          "output": {
+            "model": "offline-b",
+            "confidence": 80,
+            "formulas": [
+              {
+                "sheet": "02_shifted",
+                "parent_cell": "C2",
+                "parent_code": "F-102",
+                "components": [
+                  {
+                    "row": 6,
+                    "code": "I-201",
+                    "parts": 70
+                  },
+                  {
+                    "row": 7,
+                    "code": "I-204",
+                    "parts": 30
+                  }
+                ]
+              }
+            ],
+            "usage": {
+              "input_tokens": 210,
+              "output_tokens": 90
+            }
+          },
+          "checks": {
+            "hard_failures": [],
+            "missing_rows": [],
+            "passed": true
+          }
+        },
+        {
+          "role": "C",
+          "model": "offline-c",
+          "attempts": [
+            {
+              "outcome": "ok",
+              "error": null,
+              "usage": {
+                "input_tokens": 210,
+                "output_tokens": 90
+              },
+              "estimated_cost_usd": 0.0
+            }
+          ],
+          "output": {
+            "model": "offline-c",
+            "confidence": 95,
+            "formulas": [
+              {
+                "sheet": "02_shifted",
+                "parent_cell": "C2",
+                "parent_code": "F-102",
+                "components": [
+                  {
+                    "row": 6,
+                    "code": "I-201",
+                    "parts": 70
+                  },
+                  {
+                    "row": 7,
+                    "code": "I-204",
+                    "parts": 30
+                  }
+                ]
+              }
+            ],
+            "usage": {
+              "input_tokens": 210,
+              "output_tokens": 90
+            }
+          },
+          "checks": {
+            "hard_failures": [],
+            "missing_rows": [],
+            "passed": true
+          }
+        }
+      ],
+      "decision": {
+        "status": "AUTO_PASS_AFTER_RECHECK",
+        "reasons": [
+          "LOW_CONFIDENCE",
+          "RECHECK_CONSENSUS"
+        ],
+        "selected_role": "C",
+        "formulas": [
+          {
+            "sheet": "02_shifted",
+            "parent_cell": "C2",
+            "parent_code": "F-102",
+            "components": [
+              {
+                "row": 6,
+                "code": "I-201",
+                "parts": 70
+              },
+              {
+                "row": 7,
+                "code": "I-204",
+                "parts": 30
+              }
+            ]
+          }
+        ]
+      },
+      "checkpoint_hit": false,
+      "ledger": {
+        "attempts": 3,
+        "input_tokens": 630,
+        "output_tokens": 270,
+        "estimated_cost_usd": 0.0,
+        "unpriced_attempts": 0
+      }
+    },
+    {
+      "file": "03_two_formulas.csv",
+      "sheets": [
+        {
+          "name": "03_two_formulas",
+          "rows": [
+            {
+              "number": 1,
+              "cells": {
+                "A": "Harbor Botanical Works"
+              },
+              "percentage_columns": []
+            },
+            {
+              "number": 2,
+              "cells": {
+                "A": "Formula Code",
+                "B": "F-103"
+              },
+              "percentage_columns": []
+            },
+            {
+              "number": 3,
+              "cells": {
+                "A": "Item Code",
+                "B": "Item Name",
+                "C": "Parts"
+              },
+              "percentage_columns": []
+            },
+            {
+              "number": 4,
+              "cells": {
+                "A": "I-201",
+                "B": "Oat Base",
+                "C": "80"
+              },
+              "percentage_columns": []
+            },
+            {
+              "number": 5,
+              "cells": {
+                "A": "I-202",
+                "B": "Mint Leaf",
+                "C": "20"
+              },
+              "percentage_columns": []
+            },
+            {
+              "number": 7,
+              "cells": {
+                "A": "Formula Code",
+                "B": "F-104"
+              },
+              "percentage_columns": []
+            },
+            {
+              "number": 8,
+              "cells": {
+                "A": "Item Code",
+                "B": "Item Name",
+                "C": "Parts"
+              },
+              "percentage_columns": []
+            },
+            {
+              "number": 9,
+              "cells": {
+                "A": "I-203",
+                "B": "Lemon Peel",
+                "C": "25"
+              },
+              "percentage_columns": []
+            },
+            {
+              "number": 10,
+              "cells": {
+                "A": "I-204",
+                "B": "Cedar Leaf",
+                "C": "75"
+              },
+              "percentage_columns": []
+            }
+          ],
+          "is_reference": false
+        }
+      ],
+      "source_failures": [],
+      "runs": [
+        {
+          "role": "A",
+          "model": "offline-a",
+          "attempts": [
+            {
+              "outcome": "ok",
+              "error": null,
+              "usage": {
+                "input_tokens": 210,
+                "output_tokens": 90
+              },
+              "estimated_cost_usd": 0.0
+            }
+          ],
+          "output": {
+            "model": "offline-a",
+            "confidence": 95,
+            "formulas": [
+              {
+                "sheet": "03_two_formulas",
+                "parent_cell": "B2",
+                "parent_code": "F-103",
+                "components": [
+                  {
+                    "row": 4,
+                    "code": "I-201",
+                    "parts": 80
+                  },
+                  {
+                    "row": 5,
+                    "code": "I-202",
+                    "parts": 20
+                  }
+                ]
+              },
+              {
+                "sheet": "03_two_formulas",
+                "parent_cell": "B7",
+                "parent_code": "F-104",
+                "components": [
+                  {
+                    "row": 9,
+                    "code": "I-203",
+                    "parts": 25
+                  },
+                  {
+                    "row": 10,
+                    "code": "I-204",
+                    "parts": 75
+                  }
+                ]
+              }
+            ],
+            "usage": {
+              "input_tokens": 210,
+              "output_tokens": 90
+            }
+          },
+          "checks": {
+            "hard_failures": [],
+            "missing_rows": [],
+            "passed": true
+          }
+        },
+        {
+          "role": "B",
+          "model": "offline-b",
+          "attempts": [
+            {
+              "outcome": "ok",
+              "error": null,
+              "usage": {
+                "input_tokens": 210,
+                "output_tokens": 90
+              },
+              "estimated_cost_usd": 0.0
+            }
+          ],
+          "output": {
+            "model": "offline-b",
+            "confidence": 95,
+            "formulas": [
+              {
+                "sheet": "03_two_formulas",
+                "parent_cell": "B2",
+                "parent_code": "F-103",
+                "components": [
+                  {
+                    "row": 4,
+                    "code": "I-201",
+                    "parts": 80
+                  },
+                  {
+                    "row": 5,
+                    "code": "I-202",
+                    "parts": 20
+                  }
+                ]
+              },
+              {
+                "sheet": "03_two_formulas",
+                "parent_cell": "B7",
+                "parent_code": "F-104",
+                "components": [
+                  {
+                    "row": 9,
+                    "code": "I-203",
+                    "parts": 25
+                  },
+                  {
+                    "row": 10,
+                    "code": "I-204",
+                    "parts": 75
+                  }
+                ]
+              }
+            ],
+            "usage": {
+              "input_tokens": 210,
+              "output_tokens": 90
+            }
+          },
+          "checks": {
+            "hard_failures": [],
+            "missing_rows": [],
+            "passed": true
+          }
+        }
+      ],
+      "decision": {
+        "status": "AUTO_PASS",
+        "reasons": [
+          "INITIAL_CONSENSUS"
+        ],
+        "selected_role": "A",
+        "formulas": [
+          {
+            "sheet": "03_two_formulas",
+            "parent_cell": "B2",
+            "parent_code": "F-103",
+            "components": [
+              {
+                "row": 4,
+                "code": "I-201",
+                "parts": 80
+              },
+              {
+                "row": 5,
+                "code": "I-202",
+                "parts": 20
+              }
+            ]
+          },
+          {
+            "sheet": "03_two_formulas",
+            "parent_cell": "B7",
+            "parent_code": "F-104",
+            "components": [
+              {
+                "row": 9,
+                "code": "I-203",
+                "parts": 25
+              },
+              {
+                "row": 10,
+                "code": "I-204",
+                "parts": 75
+              }
+            ]
+          }
+        ]
+      },
+      "checkpoint_hit": false,
+      "ledger": {
+        "attempts": 2,
+        "input_tokens": 420,
+        "output_tokens": 180,
+        "estimated_cost_usd": 0.0,
+        "unpriced_attempts": 0
+      }
+    },
+    {
+      "file": "04_conflicting_values.csv",
+      "sheets": [
+        {
+          "name": "04_conflicting_values",
+          "rows": [
+            {
+              "number": 1,
+              "cells": {
+                "A": "Harbor Botanical Works"
+              },
+              "percentage_columns": []
+            },
+            {
+              "number": 2,
+              "cells": {
+                "A": "Formula Code",
+                "B": "F-105"
+              },
+              "percentage_columns": []
+            },
+            {
+              "number": 3,
+              "cells": {
+                "A": "Item Code",
+                "B": "Item Name",
+                "C": "Parts",
+                "D": "Parts"
+              },
+              "percentage_columns": []
+            },
+            {
+              "number": 4,
+              "cells": {
+                "A": "I-201",
+                "B": "Oat Base",
+                "C": "40",
+                "D": "45"
+              },
+              "percentage_columns": []
+            },
+            {
+              "number": 5,
+              "cells": {
+                "A": "I-204",
+                "B": "Cedar Leaf",
+                "C": "60",
+                "D": "55"
+              },
+              "percentage_columns": []
+            }
+          ],
+          "is_reference": false
+        }
+      ],
+      "source_failures": [
+        {
+          "code": "AMBIGUOUS_SOURCE",
+          "message": "The header must identify one item code and one parts column.",
+          "sheet": "04_conflicting_values",
+          "rows": [
+            3
+          ],
+          "cells": [
+            "A3",
+            "C3",
+            "D3"
+          ]
+        }
+      ],
+      "runs": [],
+      "decision": {
+        "status": "NEEDS_REVIEW",
+        "reasons": [
+          "SOURCE_HARD_FAILURE"
+        ],
+        "selected_role": null,
+        "formulas": []
+      },
+      "checkpoint_hit": false,
+      "ledger": {
+        "attempts": 0,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "estimated_cost_usd": 0.0,
+        "unpriced_attempts": 0
+      }
+    }
+  ],
+  "injected_errors": [
+    {
+      "id": "wrong_quantity",
+      "description": "Model A changes the parts on row 4.",
+      "expected_status": "NEEDS_REVIEW",
+      "expected_issue": "COMPONENT_PARTS_MISMATCH",
+      "passed": true,
+      "report": {
+        "file": "01_standard.csv",
+        "sheets": [
+          {
+            "name": "01_standard",
+            "rows": [
+              {
+                "number": 1,
+                "cells": {
+                  "A": "Harbor Botanical Works"
+                },
+                "percentage_columns": []
+              },
+              {
+                "number": 2,
+                "cells": {
+                  "A": "Formula Code",
+                  "B": "F-101"
+                },
+                "percentage_columns": []
+              },
+              {
+                "number": 3,
+                "cells": {
+                  "A": "Item Code",
+                  "B": "Item Name",
+                  "C": "Parts"
+                },
+                "percentage_columns": []
+              },
+              {
+                "number": 4,
+                "cells": {
+                  "A": "I-201",
+                  "B": "Oat Base",
+                  "C": "55"
+                },
+                "percentage_columns": []
+              },
+              {
+                "number": 5,
+                "cells": {
+                  "A": "I-202",
+                  "B": "Mint Leaf",
+                  "C": "30"
+                },
+                "percentage_columns": []
+              },
+              {
+                "number": 6,
+                "cells": {
+                  "A": "I-203",
+                  "B": "Lemon Peel",
+                  "C": "15"
+                },
+                "percentage_columns": []
+              },
+              {
+                "number": 7,
+                "cells": {
+                  "A": "Total",
+                  "C": "100"
+                },
+                "percentage_columns": []
+              }
+            ],
+            "is_reference": false
+          }
+        ],
+        "source_failures": [],
+        "runs": [
+          {
+            "role": "A",
+            "model": "offline-a",
+            "attempts": [
+              {
+                "outcome": "ok",
+                "error": null,
+                "usage": {
+                  "input_tokens": 210,
+                  "output_tokens": 90
+                },
+                "estimated_cost_usd": 0.0
+              }
+            ],
+            "output": {
+              "model": "offline-a",
+              "confidence": 95,
+              "formulas": [
+                {
+                  "sheet": "01_standard",
+                  "parent_cell": "B2",
+                  "parent_code": "F-101",
+                  "components": [
+                    {
+                      "row": 4,
+                      "code": "I-201",
+                      "parts": 54
+                    },
+                    {
+                      "row": 5,
+                      "code": "I-202",
+                      "parts": 30
+                    },
+                    {
+                      "row": 6,
+                      "code": "I-203",
+                      "parts": 15
+                    }
+                  ]
+                }
+              ],
+              "usage": {
+                "input_tokens": 210,
+                "output_tokens": 90
+              }
+            },
+            "checks": {
+              "hard_failures": [
+                {
+                  "code": "COMPONENT_PARTS_MISMATCH",
+                  "message": "The cited parts differ from the source.",
+                  "sheet": "01_standard",
+                  "rows": [
+                    4
+                  ],
+                  "cells": [
+                    "C4"
+                  ]
+                },
+                {
+                  "code": "SUM_MISMATCH",
+                  "message": "Extracted component parts do not add up to 100.",
+                  "sheet": "01_standard",
+                  "rows": [
+                    4,
+                    5,
+                    6
+                  ],
+                  "cells": []
+                }
+              ],
+              "missing_rows": [],
+              "passed": false
+            }
+          },
+          {
+            "role": "B",
+            "model": "offline-b",
+            "attempts": [
+              {
+                "outcome": "ok",
+                "error": null,
+                "usage": {
+                  "input_tokens": 210,
+                  "output_tokens": 90
+                },
+                "estimated_cost_usd": 0.0
+              }
+            ],
+            "output": {
+              "model": "offline-b",
+              "confidence": 95,
+              "formulas": [
+                {
+                  "sheet": "01_standard",
+                  "parent_cell": "B2",
+                  "parent_code": "F-101",
+                  "components": [
+                    {
+                      "row": 4,
+                      "code": "I-201",
+                      "parts": 55
+                    },
+                    {
+                      "row": 5,
+                      "code": "I-202",
+                      "parts": 30
+                    },
+                    {
+                      "row": 6,
+                      "code": "I-203",
+                      "parts": 15
+                    }
+                  ]
+                }
+              ],
+              "usage": {
+                "input_tokens": 210,
+                "output_tokens": 90
+              }
+            },
+            "checks": {
+              "hard_failures": [],
+              "missing_rows": [],
+              "passed": true
+            }
+          }
+        ],
+        "decision": {
+          "status": "NEEDS_REVIEW",
+          "reasons": [
+            "MODEL_HARD_FAILURE"
+          ],
+          "selected_role": null,
+          "formulas": []
+        },
+        "checkpoint_hit": false,
+        "ledger": {
+          "attempts": 2,
+          "input_tokens": 420,
+          "output_tokens": 180,
+          "estimated_cost_usd": 0.0,
+          "unpriced_attempts": 0
+        }
+      }
+    },
+    {
+      "id": "dropped_component_row",
+      "description": "Model A omits row 5.",
+      "expected_status": "AUTO_PASS_AFTER_RECHECK",
+      "expected_issue": "MISSING_COMPONENT_ROW",
+      "passed": true,
+      "report": {
+        "file": "01_standard.csv",
+        "sheets": [
+          {
+            "name": "01_standard",
+            "rows": [
+              {
+                "number": 1,
+                "cells": {
+                  "A": "Harbor Botanical Works"
+                },
+                "percentage_columns": []
+              },
+              {
+                "number": 2,
+                "cells": {
+                  "A": "Formula Code",
+                  "B": "F-101"
+                },
+                "percentage_columns": []
+              },
+              {
+                "number": 3,
+                "cells": {
+                  "A": "Item Code",
+                  "B": "Item Name",
+                  "C": "Parts"
+                },
+                "percentage_columns": []
+              },
+              {
+                "number": 4,
+                "cells": {
+                  "A": "I-201",
+                  "B": "Oat Base",
+                  "C": "55"
+                },
+                "percentage_columns": []
+              },
+              {
+                "number": 5,
+                "cells": {
+                  "A": "I-202",
+                  "B": "Mint Leaf",
+                  "C": "30"
+                },
+                "percentage_columns": []
+              },
+              {
+                "number": 6,
+                "cells": {
+                  "A": "I-203",
+                  "B": "Lemon Peel",
+                  "C": "15"
+                },
+                "percentage_columns": []
+              },
+              {
+                "number": 7,
+                "cells": {
+                  "A": "Total",
+                  "C": "100"
+                },
+                "percentage_columns": []
+              }
+            ],
+            "is_reference": false
+          }
+        ],
+        "source_failures": [],
+        "runs": [
+          {
+            "role": "A",
+            "model": "offline-a",
+            "attempts": [
+              {
+                "outcome": "ok",
+                "error": null,
+                "usage": {
+                  "input_tokens": 210,
+                  "output_tokens": 90
+                },
+                "estimated_cost_usd": 0.0
+              }
+            ],
+            "output": {
+              "model": "offline-a",
+              "confidence": 95,
+              "formulas": [
+                {
+                  "sheet": "01_standard",
+                  "parent_cell": "B2",
+                  "parent_code": "F-101",
+                  "components": [
+                    {
+                      "row": 4,
+                      "code": "I-201",
+                      "parts": 55
+                    },
+                    {
+                      "row": 6,
+                      "code": "I-203",
+                      "parts": 15
+                    }
+                  ]
+                }
+              ],
+              "usage": {
+                "input_tokens": 210,
+                "output_tokens": 90
+              }
+            },
+            "checks": {
+              "hard_failures": [],
+              "missing_rows": [
+                {
+                  "code": "MISSING_COMPONENT_ROW",
+                  "message": "The extraction omitted a source component row.",
+                  "sheet": "01_standard",
+                  "rows": [
+                    5
+                  ],
+                  "cells": [
+                    "A5",
+                    "C5"
+                  ]
+                }
+              ],
+              "passed": false
+            }
+          },
+          {
+            "role": "B",
+            "model": "offline-b",
+            "attempts": [
+              {
+                "outcome": "ok",
+                "error": null,
+                "usage": {
+                  "input_tokens": 210,
+                  "output_tokens": 90
+                },
+                "estimated_cost_usd": 0.0
+              }
+            ],
+            "output": {
+              "model": "offline-b",
+              "confidence": 95,
+              "formulas": [
+                {
+                  "sheet": "01_standard",
+                  "parent_cell": "B2",
+                  "parent_code": "F-101",
+                  "components": [
+                    {
+                      "row": 4,
+                      "code": "I-201",
+                      "parts": 55
+                    },
+                    {
+                      "row": 5,
+                      "code": "I-202",
+                      "parts": 30
+                    },
+                    {
+                      "row": 6,
+                      "code": "I-203",
+                      "parts": 15
+                    }
+                  ]
+                }
+              ],
+              "usage": {
+                "input_tokens": 210,
+                "output_tokens": 90
+              }
+            },
+            "checks": {
+              "hard_failures": [],
+              "missing_rows": [],
+              "passed": true
+            }
+          },
+          {
+            "role": "C",
+            "model": "offline-c",
+            "attempts": [
+              {
+                "outcome": "ok",
+                "error": null,
+                "usage": {
+                  "input_tokens": 210,
+                  "output_tokens": 90
+                },
+                "estimated_cost_usd": 0.0
+              }
+            ],
+            "output": {
+              "model": "offline-c",
+              "confidence": 95,
+              "formulas": [
+                {
+                  "sheet": "01_standard",
+                  "parent_cell": "B2",
+                  "parent_code": "F-101",
+                  "components": [
+                    {
+                      "row": 4,
+                      "code": "I-201",
+                      "parts": 55
+                    },
+                    {
+                      "row": 5,
+                      "code": "I-202",
+                      "parts": 30
+                    },
+                    {
+                      "row": 6,
+                      "code": "I-203",
+                      "parts": 15
+                    }
+                  ]
+                }
+              ],
+              "usage": {
+                "input_tokens": 210,
+                "output_tokens": 90
+              }
+            },
+            "checks": {
+              "hard_failures": [],
+              "missing_rows": [],
+              "passed": true
+            }
+          }
+        ],
+        "decision": {
+          "status": "AUTO_PASS_AFTER_RECHECK",
+          "reasons": [
+            "MODEL_DISAGREEMENT",
+            "MISSING_SOURCE_ROWS",
+            "RECHECK_CONSENSUS"
+          ],
+          "selected_role": "C",
+          "formulas": [
+            {
+              "sheet": "01_standard",
+              "parent_cell": "B2",
+              "parent_code": "F-101",
+              "components": [
+                {
+                  "row": 4,
+                  "code": "I-201",
+                  "parts": 55
+                },
+                {
+                  "row": 5,
+                  "code": "I-202",
+                  "parts": 30
+                },
+                {
+                  "row": 6,
+                  "code": "I-203",
+                  "parts": 15
+                }
+              ]
+            }
+          ]
+        },
+        "checkpoint_hit": false,
+        "ledger": {
+          "attempts": 3,
+          "input_tokens": 630,
+          "output_tokens": 270,
+          "estimated_cost_usd": 0.0,
+          "unpriced_attempts": 0
+        }
+      }
+    },
+    {
+      "id": "wrong_parent_code",
+      "description": "Model A cites a different catalog code in cell B2.",
+      "expected_status": "NEEDS_REVIEW",
+      "expected_issue": "PARENT_MISMATCH",
+      "passed": true,
+      "report": {
+        "file": "01_standard.csv",
+        "sheets": [
+          {
+            "name": "01_standard",
+            "rows": [
+              {
+                "number": 1,
+                "cells": {
+                  "A": "Harbor Botanical Works"
+                },
+                "percentage_columns": []
+              },
+              {
+                "number": 2,
+                "cells": {
+                  "A": "Formula Code",
+                  "B": "F-101"
+                },
+                "percentage_columns": []
+              },
+              {
+                "number": 3,
+                "cells": {
+                  "A": "Item Code",
+                  "B": "Item Name",
+                  "C": "Parts"
+                },
+                "percentage_columns": []
+              },
+              {
+                "number": 4,
+                "cells": {
+                  "A": "I-201",
+                  "B": "Oat Base",
+                  "C": "55"
+                },
+                "percentage_columns": []
+              },
+              {
+                "number": 5,
+                "cells": {
+                  "A": "I-202",
+                  "B": "Mint Leaf",
+                  "C": "30"
+                },
+                "percentage_columns": []
+              },
+              {
+                "number": 6,
+                "cells": {
+                  "A": "I-203",
+                  "B": "Lemon Peel",
+                  "C": "15"
+                },
+                "percentage_columns": []
+              },
+              {
+                "number": 7,
+                "cells": {
+                  "A": "Total",
+                  "C": "100"
+                },
+                "percentage_columns": []
+              }
+            ],
+            "is_reference": false
+          }
+        ],
+        "source_failures": [],
+        "runs": [
+          {
+            "role": "A",
+            "model": "offline-a",
+            "attempts": [
+              {
+                "outcome": "ok",
+                "error": null,
+                "usage": {
+                  "input_tokens": 210,
+                  "output_tokens": 90
+                },
+                "estimated_cost_usd": 0.0
+              }
+            ],
+            "output": {
+              "model": "offline-a",
+              "confidence": 95,
+              "formulas": [
+                {
+                  "sheet": "01_standard",
+                  "parent_cell": "B2",
+                  "parent_code": "F-102",
+                  "components": [
+                    {
+                      "row": 4,
+                      "code": "I-201",
+                      "parts": 55
+                    },
+                    {
+                      "row": 5,
+                      "code": "I-202",
+                      "parts": 30
+                    },
+                    {
+                      "row": 6,
+                      "code": "I-203",
+                      "parts": 15
+                    }
+                  ]
+                }
+              ],
+              "usage": {
+                "input_tokens": 210,
+                "output_tokens": 90
+              }
+            },
+            "checks": {
+              "hard_failures": [
+                {
+                  "code": "PARENT_MISMATCH",
+                  "message": "The parent code does not match the cited formula cell.",
+                  "sheet": "01_standard",
+                  "rows": [
+                    2
+                  ],
+                  "cells": [
+                    "B2"
+                  ]
+                }
+              ],
+              "missing_rows": [],
+              "passed": false
+            }
+          },
+          {
+            "role": "B",
+            "model": "offline-b",
+            "attempts": [
+              {
+                "outcome": "ok",
+                "error": null,
+                "usage": {
+                  "input_tokens": 210,
+                  "output_tokens": 90
+                },
+                "estimated_cost_usd": 0.0
+              }
+            ],
+            "output": {
+              "model": "offline-b",
+              "confidence": 95,
+              "formulas": [
+                {
+                  "sheet": "01_standard",
+                  "parent_cell": "B2",
+                  "parent_code": "F-101",
+                  "components": [
+                    {
+                      "row": 4,
+                      "code": "I-201",
+                      "parts": 55
+                    },
+                    {
+                      "row": 5,
+                      "code": "I-202",
+                      "parts": 30
+                    },
+                    {
+                      "row": 6,
+                      "code": "I-203",
+                      "parts": 15
+                    }
+                  ]
+                }
+              ],
+              "usage": {
+                "input_tokens": 210,
+                "output_tokens": 90
+              }
+            },
+            "checks": {
+              "hard_failures": [],
+              "missing_rows": [],
+              "passed": true
+            }
+          }
+        ],
+        "decision": {
+          "status": "NEEDS_REVIEW",
+          "reasons": [
+            "MODEL_HARD_FAILURE"
+          ],
+          "selected_role": null,
+          "formulas": []
+        },
+        "checkpoint_hit": false,
+        "ledger": {
+          "attempts": 2,
+          "input_tokens": 420,
+          "output_tokens": 180,
+          "estimated_cost_usd": 0.0,
+          "unpriced_attempts": 0
+        }
+      }
+    }
+  ]
+}
