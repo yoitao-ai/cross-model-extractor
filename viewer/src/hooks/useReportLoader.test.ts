@@ -29,7 +29,7 @@ afterEach(() => {
 describe('createLoader', () => {
   it('lets only the newest load change the page, whatever order loads finish in', async () => {
     const seen: unknown[] = [];
-    const startLoad = createLoader({
+    const { startLoad } = createLoader({
       onReport: (report, context: LoadContext) => seen.push(['report', report, context.label]),
       onError: (error, context: LoadContext) => seen.push(['error', (error as Error).message, context.label]),
     });
@@ -64,6 +64,27 @@ describe('createLoader', () => {
     await a;
     expect(seen).toEqual([['error', 'bad b', 'b.json']]);
   });
+
+  it('aborts the load a newer one supersedes, and drops everything after cancel', async () => {
+    const seen: string[] = [];
+    const { startLoad, cancel } = createLoader({
+      onReport: (_report, context) => seen.push(`report ${context.label}`),
+      onError: (_error, context) => seen.push(`error ${context.label}`),
+    });
+    const signals: AbortSignal[] = [];
+    const pending = deferred<Report>();
+    const read = (signal: AbortSignal) => { signals.push(signal); return pending.promise; };
+
+    const first = startLoad(read, { label: 'first', title: 'first' });
+    const second = startLoad(read, { label: 'second', title: 'second' });
+    expect(signals.map((signal) => signal.aborted)).toEqual([true, false]);
+
+    cancel();
+    expect(signals[1]?.aborted).toBe(true);
+    pending.resolve(fakeReport('late'));
+    await Promise.all([first, second]);
+    expect(seen).toEqual([]);
+  });
 });
 
 describe('useReportLoader', () => {
@@ -72,7 +93,7 @@ describe('useReportLoader', () => {
     const fetchMock = vi.fn(() => response.promise);
     vi.stubGlobal('fetch', fetchMock);
     const { result } = renderHook(() => useReportLoader());
-    expect(fetchMock).toHaveBeenCalledWith('examples/output/report.json', { cache: 'no-store' });
+    expect(fetchMock).toHaveBeenCalledWith('examples/output/report.json', expect.objectContaining({ cache: 'no-store' }));
     expect(result.current.label).toBe('Loading…');
 
     const file = new File([JSON.stringify(sampleWithFile('picked.xlsx'))], 'picked.json', { type: 'application/json' });
@@ -114,6 +135,54 @@ describe('useReportLoader', () => {
       title: 'Could not load future.json',
       message: 'Unsupported schema_version 2. This viewer reads schema_version 1.',
     });
+  });
+
+  it('aborts the sample fetch on unmount and never parses a late response', async () => {
+    const response = deferred<Response>();
+    const fetchMock = vi.fn((_url: string, _init: RequestInit) => response.promise);
+    vi.stubGlobal('fetch', fetchMock);
+    const { result, unmount } = renderHook(() => useReportLoader());
+    const signal = fetchMock.mock.calls[0]?.[1].signal;
+    expect(signal?.aborted).toBe(false);
+
+    unmount();
+    expect(signal?.aborted).toBe(true);
+    const late = new Response(sampleText, { status: 200 });
+    const json = vi.spyOn(late, 'json');
+    await act(async () => {
+      response.resolve(late);
+      await settle();
+    });
+    expect(json).not.toHaveBeenCalled();
+    expect(result.current.report).toBeNull();
+  });
+
+  it('drops a local file read that finishes after unmount', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})));
+    const text = deferred<string>();
+    const file = new File([sampleText], 'slow.json');
+    vi.spyOn(file, 'text').mockReturnValue(text.promise);
+    const { result, unmount } = renderHook(() => useReportLoader());
+    const load = result.current.loadFile(file);
+    unmount();
+    const parse = vi.spyOn(JSON, 'parse');
+    text.resolve(sampleText);
+    await load;
+    expect(parse).not.toHaveBeenCalled();
+    parse.mockRestore();
+    expect(result.current.report).toBeNull();
+    expect(result.current.label).toBe('Loading…');
+  });
+
+  it('aborts the first StrictMode sample fetch and loads from the second', async () => {
+    const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => new Response(sampleText, { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { result } = renderHook(() => useReportLoader(), { reactStrictMode: true });
+    await waitFor(() => expect(result.current.report).not.toBeNull());
+    const signals = fetchMock.mock.calls.map((call) => call[1].signal?.aborted);
+    expect(signals).toEqual([true, false]);
+    expect(result.current.revision).toBe(1);
+    expect(result.current.error).toBeNull();
   });
 
   it('reports an HTTP failure of the sample with a hint', async () => {

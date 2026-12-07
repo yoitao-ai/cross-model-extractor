@@ -17,14 +17,18 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 const isInteger = (value: unknown) => Number.isInteger(value);
 const isString = (value: unknown): value is string => typeof value === 'string';
-const isNumber = (value: unknown) => typeof value === 'number' && Number.isFinite(value);
+const isNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 const isBoolean = (value: unknown) => typeof value === 'boolean';
 const isNullOr = (test: (value: unknown) => boolean) => (value: unknown) => value === null || test(value);
 const oneOf = (options: readonly unknown[]) => (value: unknown) => options.includes(value);
+const isCount = (value: unknown) => isNumber(value) && Number.isInteger(value) && value >= 0;
 const isCellValue = (value: unknown) => isString(value) || isNumber(value) || isBoolean(value);
 
+const isConfidence = (value: unknown) => isNumber(value) && value >= 0 && value <= 100;
+
 const isStatus = oneOf(STATUSES) as (value: unknown) => value is Status;
-const PASS_STATUSES: readonly Status[] = ['AUTO_PASS', 'AUTO_PASS_AFTER_RECHECK'];
+// Each pass status is produced from exactly one model role.
+const PASS_ROLES: Partial<Record<Status, 'A' | 'C'>> = { AUTO_PASS: 'A', AUTO_PASS_AFTER_RECHECK: 'C' };
 const COLUMN = /^[A-Z]{1,3}$/;
 
 // Each checker pushes readable, path-specific messages. Array checkers stop at
@@ -59,21 +63,23 @@ const checkInteger: Check = (value, path, errors) => {
   if (!isInteger(value)) errors.push(`${path} must be an integer.`);
 };
 
+const COUNT = 'a non-negative integer';
+
 const checkLedger: Check = (ledger, path, errors) => {
   checkFields(ledger, path, errors, [
-    ['attempts', isInteger, 'an integer'],
-    ['input_tokens', isInteger, 'an integer'],
-    ['output_tokens', isInteger, 'an integer'],
+    ['attempts', isCount, COUNT],
+    ['input_tokens', isCount, COUNT],
+    ['output_tokens', isCount, COUNT],
     ['estimated_cost_usd', isNumber, 'a number'],
-    ['unpriced_attempts', isInteger, 'an integer'],
+    ['unpriced_attempts', isCount, COUNT],
   ]);
 };
 
 const checkUsage: Check = (usage, path, errors) => {
   if (usage === null) return;
   checkFields(usage, path, errors, [
-    ['input_tokens', isInteger, 'an integer'],
-    ['output_tokens', isInteger, 'an integer'],
+    ['input_tokens', isCount, COUNT],
+    ['output_tokens', isCount, COUNT],
   ]);
 };
 
@@ -106,7 +112,7 @@ const checkFormula: Check = (formula, path, errors) => {
 
 const checkRow: Check = (row, path, errors) => {
   if (!checkFields(row, path, errors, [
-    ['number', isInteger, 'an integer'],
+    ['number', (value) => isCount(value) && value !== 0, 'a positive integer'],
     ['cells', isObject, 'an object'],
   ])) return;
   checkArray(row.percentage_columns, `${path}.percentage_columns`, errors, checkString);
@@ -129,6 +135,15 @@ const checkSheet: Check = (sheet, path, errors) => {
     ['is_reference', isBoolean, 'a boolean'],
   ])) return;
   checkArray(sheet.rows, `${path}.rows`, errors, checkRow);
+  if (!Array.isArray(sheet.rows)) return;
+  // Row numbers key the grid and the citation lookup, so each must be unique.
+  const seen = new Set<unknown>();
+  sheet.rows.forEach((row, index) => {
+    const number = isObject(row) ? row.number : undefined;
+    if (!isInteger(number)) return;
+    if (seen.has(number)) errors.push(`${path}.rows[${index}].number ${String(number)} repeats an earlier row.`);
+    seen.add(number);
+  });
 };
 
 const checkAttempt: Check = (attempt, path, errors) => {
@@ -148,7 +163,7 @@ const checkRun: Check = (run, path, errors) => {
   checkArray(run.attempts, `${path}.attempts`, errors, checkAttempt);
   if (run.output !== null && checkFields(run.output, `${path}.output`, errors, [
     ['model', isString, 'a string'],
-    ['confidence', isNumber, 'a number'],
+    ['confidence', isConfidence, 'a number from 0 to 100'],
   ])) {
     checkArray(run.output.formulas, `${path}.output.formulas`, errors, checkFormula);
     checkUsage(run.output.usage, `${path}.output.usage`, errors);
@@ -156,8 +171,13 @@ const checkRun: Check = (run, path, errors) => {
   if (run.checks !== null && checkFields(run.checks, `${path}.checks`, errors, [
     ['passed', isBoolean, 'a boolean'],
   ])) {
-    checkArray(run.checks.hard_failures, `${path}.checks.hard_failures`, errors, checkIssue);
-    checkArray(run.checks.missing_rows, `${path}.checks.missing_rows`, errors, checkIssue);
+    const { hard_failures: hard, missing_rows: missing } = run.checks;
+    checkArray(hard, `${path}.checks.hard_failures`, errors, checkIssue);
+    checkArray(missing, `${path}.checks.missing_rows`, errors, checkIssue);
+    if (Array.isArray(hard) && Array.isArray(missing)
+      && run.checks.passed !== (hard.length === 0 && missing.length === 0)) {
+      errors.push(`${path}.checks.passed must be true exactly when both issue lists are empty.`);
+    }
   }
 };
 
@@ -170,12 +190,21 @@ function checkDecision(decision: unknown, runs: unknown, path: string, errors: E
   checkArray(decision.formulas, `${path}.formulas`, errors, checkFormula);
   const status = decision.status;
   if (!isStatus(status)) return;
-  if (PASS_STATUSES.includes(status)) {
-    if (decision.selected_role === null) {
-      errors.push(`${path}.selected_role must be set for ${status}.`);
-    } else if (Array.isArray(runs)
-      && !runs.some((run) => isObject(run) && run.role === decision.selected_role)) {
-      errors.push(`${path}.selected_role ${String(decision.selected_role)} has no matching run.`);
+  const role = PASS_ROLES[status];
+  if (role) {
+    // A pass accepts the formulas of one run that answered and passed source checks.
+    if (decision.selected_role !== role) {
+      errors.push(`${path}.selected_role must be ${role} for ${status}.`);
+      return;
+    }
+    if (Array.isArray(decision.formulas) && decision.formulas.length === 0) {
+      errors.push(`${path}.formulas must not be empty for ${status}.`);
+    }
+    const run = Array.isArray(runs) ? runs.find((candidate) => isObject(candidate) && candidate.role === role) : undefined;
+    if (!isObject(run)) errors.push(`${path}.selected_role ${role} has no matching run.`);
+    else if (run.output === null) errors.push(`${path}.selected_role ${role} points to a run with no output.`);
+    else if (!isObject(run.checks) || run.checks.passed !== true) {
+      errors.push(`${path}.selected_role ${role} points to a run that did not pass source checks.`);
     }
     return;
   }
@@ -210,15 +239,15 @@ const checkInjection: Check = (item, path, errors) => {
 
 function checkSummary(summary: unknown, errors: Errors): void {
   if (!checkFields(summary, 'summary', errors, [
-    ['total_files', isInteger, 'an integer'],
-    ['processed_files', isInteger, 'an integer'],
-    ['checkpoint_hits', isInteger, 'an integer'],
+    ['total_files', isCount, COUNT],
+    ['processed_files', isCount, COUNT],
+    ['checkpoint_hits', isCount, COUNT],
     ['status_counts', isObject, 'an object'],
   ])) return;
   const counts = summary.status_counts;
   if (isObject(counts)) {
     for (const status of STATUSES) {
-      if (!isInteger(counts[status])) errors.push(`summary.status_counts.${status} must be an integer.`);
+      if (!isCount(counts[status])) errors.push(`summary.status_counts.${status} must be ${COUNT}.`);
     }
   }
   checkLedger(summary.ledger, 'summary.ledger', errors);

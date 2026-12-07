@@ -20,30 +20,44 @@ export interface LoadError {
 
 /**
  * Run report loads so that only the newest one can change the page. Every load
- * takes the next token; a load that finishes or fails after a newer one
- * started is ignored, so a slow sample fetch cannot replace a report the user
- * picked, or report an error over it.
+ * takes the next token and aborts the one before it; a load that finishes or
+ * fails after a newer one started, or after `cancel`, is ignored. So a slow
+ * sample fetch cannot replace a report the user picked, or report an error
+ * over it, and nothing lands after the page unmounts.
  */
 export function createLoader(handlers: {
   onReport: (report: Report, context: LoadContext) => void;
   onError: (error: unknown, context: LoadContext) => void;
 }) {
   let loadToken = 0;
-  return async function startLoad(read: () => Promise<Report>, context: LoadContext): Promise<void> {
-    const token = ++loadToken;
+  let controller: AbortController | null = null;
+
+  const cancel = () => {
+    loadToken += 1;
+    controller?.abort();
+    controller = null;
+  };
+
+  async function startLoad(read: (signal: AbortSignal) => Promise<Report>, context: LoadContext): Promise<void> {
+    cancel();
+    const token = loadToken;
+    controller = new AbortController();
     let report: Report;
     try {
-      report = await read();
+      report = await read(controller.signal);
     } catch (error) {
       if (token === loadToken) handlers.onError(error, context);
       return;
     }
     if (token === loadToken) handlers.onReport(report, context);
-  };
+  }
+
+  return { startLoad, cancel };
 }
 
-async function fetchSample(): Promise<Report> {
-  const response = await fetch(SAMPLE_URL, { cache: 'no-store' });
+async function fetchSample(signal: AbortSignal): Promise<Report> {
+  const response = await fetch(SAMPLE_URL, { cache: 'no-store', signal });
+  signal.throwIfAborted();
   if (!response.ok) throw new ReportError(`GET ${SAMPLE_URL} returned HTTP ${response.status}.`);
   let data: unknown;
   try {
@@ -83,10 +97,15 @@ export function useReportLoader() {
       },
     })),
   });
-  const startLoad = loader.current;
+  const { startLoad, cancel } = loader.current;
 
+  // File.text() cannot be aborted, so a superseded read is dropped before parsing.
   const loadFile = useCallback((file: File) => startLoad(
-    async () => parseReport(await file.text()),
+    async (signal) => {
+      const text = await file.text();
+      signal.throwIfAborted();
+      return parseReport(text);
+    },
     { label: file.name, title: `Could not load ${file.name}` },
   ), [startLoad]);
 
@@ -99,9 +118,11 @@ export function useReportLoader() {
     });
   }, [startLoad]);
 
+  // StrictMode mounts twice in dev: the first sample fetch is aborted here.
   useEffect(() => {
     void loadSample();
-  }, [loadSample]);
+    return cancel;
+  }, [loadSample, cancel]);
 
   return { ...state, loadFile, loadSample };
 }

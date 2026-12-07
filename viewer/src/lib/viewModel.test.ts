@@ -9,8 +9,10 @@ import {
   formatPercent,
   formulaCitation,
   outputExtras,
+  reasonLabel,
   recheckState,
   resolveCitation,
+  rowIndex,
   sheetColumns,
   summarizeInjection,
 } from './viewModel';
@@ -63,6 +65,14 @@ describe('spreadsheet columns', () => {
     expect(sheetColumns({ rows }, 2)).toEqual({ columns: ['A', 'B'], hidden: 2 });
   });
 
+  it('keeps cited columns inside the capped window, still in column order', () => {
+    const rows: Row[] = [{ number: 1, cells: { A: 1, B: 2, C: 3, XFD: 4 }, percentage_columns: [] }];
+    expect(sheetColumns({ rows }, 2, ['XFD'])).toEqual({ columns: ['A', 'XFD'], hidden: 2 });
+    expect(sheetColumns({ rows }, 2, ['XFD', 'C', 'B'])).toEqual({ columns: ['C', 'XFD'], hidden: 2 });
+    // A blank cited column is not drawn; the window fills from the left.
+    expect(sheetColumns({ rows }, 2, ['Z'])).toEqual({ columns: ['A', 'B'], hidden: 2 });
+  });
+
   it('caps a sheet with every column populated at 200 columns', () => {
     const cells: Row['cells'] = {};
     for (let number = 1; number <= 16384; number += 1) {
@@ -80,7 +90,22 @@ describe('spreadsheet columns', () => {
   });
 });
 
+describe('reasonLabel', () => {
+  it('labels known codes and returns any other code, even __proto__, as a string', () => {
+    expect(reasonLabel('LOW_CONFIDENCE')).toBe('Confidence below threshold');
+    expect(reasonLabel('__proto__')).toBe('__proto__');
+    expect(reasonLabel('toString')).toBe('toString');
+    expect(reasonLabel('NEW_CODE')).toBe('NEW_CODE');
+  });
+});
+
 describe('resolveCitation', () => {
+  it('indexes a sheet once and reuses it for every citation', () => {
+    const sheet = doc.sheets[0]!;
+    expect(rowIndex(sheet)).toBe(rowIndex(sheet));
+    expect(rowIndex(sheet).get(4)?.cells.A).toBe('I-1');
+  });
+
   it('resolves rows and cells on the exact sheet', () => {
     const resolved = resolveCitation(doc, { sheet: 'Formulas', rows: [4], cells: ['C4'] });
     expect(resolved).toMatchObject({ sheet: 'Formulas', rows: [4], cells: ['C4'], missing: [] });

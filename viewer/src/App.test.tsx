@@ -80,6 +80,25 @@ describe('App', () => {
     expect(screen.getByRole('heading', { name: '01_standard.csv' })).toBeInTheDocument();
   });
 
+  it('rejects a pass with no accepted formulas and keeps the current report and selection', async () => {
+    const { user } = await renderLoaded();
+    const picked = screen.getByRole('button', { name: /03_two_formulas\.csv/ });
+    await user.click(picked);
+    expect(picked).toHaveAttribute('aria-current', 'true');
+
+    const report = sample();
+    report.documents[0]!.decision.formulas = [];
+    await user.upload(fileInput(), new File([JSON.stringify(report)], 'empty-pass.json'));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Could not load empty-pass.json');
+    expect(alert).toHaveTextContent('documents[0].decision.formulas must not be empty for AUTO_PASS.');
+    expect(screen.getByTestId('source-label')).toHaveTextContent('examples/output/report.json');
+    expect(screen.getByRole('heading', { name: '03_two_formulas.csv' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /03_two_formulas\.csv/ })).toHaveAttribute('aria-current', 'true');
+    expect(screen.queryByText(/No formulas were accepted/)).toBeNull();
+  });
+
   it('moves between report sections with ArrowRight, ArrowLeft, Home and End', async () => {
     const { user } = await renderLoaded();
     const documents = screen.getByRole('tab', { name: /Documents/ });

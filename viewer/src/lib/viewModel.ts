@@ -4,6 +4,7 @@
 import type {
   CellValue,
   DocumentReport,
+  Row,
   Formula,
   Injection,
   Issue,
@@ -42,7 +43,9 @@ const REASON_LABELS: Record<string, string> = {
 
 export const ROLE_LABELS: Record<Role, string> = { A: 'Model A', B: 'Model B', C: 'Model C' };
 
-export const reasonLabel = (code: string): string => REASON_LABELS[code] ?? code;
+// Own keys only: a code such as "__proto__" must not reach an inherited value.
+export const reasonLabel = (code: string): string =>
+  (Object.hasOwn(REASON_LABELS, code) ? REASON_LABELS[code]! : code);
 
 // ---------------------------------------------------------------- formatting
 
@@ -118,9 +121,15 @@ export const MAX_GRID_COLUMNS = 200;
 /**
  * Populated column letters of a sheet in column order, such as A, B, AA, XFD.
  * Empty columns in between are skipped, so the cost is O(populated columns).
- * Returns at most `limit` columns and the number left out.
+ * Returns at most `limit` columns and the number left out. Populated columns
+ * listed in `keep`, such as cited cells' columns, are always in the window;
+ * the first columns fill the rest of it.
  */
-export function sheetColumns(sheet: Pick<Sheet, 'rows'>, limit = MAX_GRID_COLUMNS): { columns: string[]; hidden: number } {
+export function sheetColumns(
+  sheet: Pick<Sheet, 'rows'>,
+  limit = MAX_GRID_COLUMNS,
+  keep: readonly string[] = [],
+): { columns: string[]; hidden: number } {
   const letters = new Set<string>();
   for (const row of sheet.rows) {
     for (const key of Object.keys(row.cells)) {
@@ -128,7 +137,14 @@ export function sheetColumns(sheet: Pick<Sheet, 'rows'>, limit = MAX_GRID_COLUMN
     }
   }
   const all = [...letters].sort((a, b) => columnNumber(a) - columnNumber(b));
-  return { columns: all.slice(0, limit), hidden: Math.max(0, all.length - limit) };
+  if (all.length <= limit) return { columns: all, hidden: 0 };
+  const shown = new Set([...new Set(keep)].filter((column) => letters.has(column)).slice(0, limit));
+  for (const column of all) {
+    if (shown.size >= limit) break;
+    shown.add(column);
+  }
+  const columns = all.filter((column) => shown.has(column));
+  return { columns, hidden: all.length - columns.length };
 }
 
 // ---------------------------------------------------------------- citations and highlights
@@ -161,6 +177,19 @@ export function formulaCitation(formula: Formula): Citation {
 export const hasLocation = (citation: Citation): boolean =>
   citation.sheet !== null || citation.rows.length > 0 || citation.cells.length > 0;
 
+// Rows by number, built once per sheet object. A loaded report is never
+// mutated, so the index stays valid; a new report brings new sheet objects.
+const rowIndexes = new WeakMap<Pick<Sheet, 'rows'>, Map<number, Row>>();
+
+export function rowIndex(sheet: Pick<Sheet, 'rows'>): Map<number, Row> {
+  let index = rowIndexes.get(sheet);
+  if (!index) {
+    index = new Map(sheet.rows.map((row) => [row.number, row]));
+    rowIndexes.set(sheet, index);
+  }
+  return index;
+}
+
 /**
  * Resolve an issue or formula citation against the document's source sheets.
  * Only locations that exist are returned for highlighting; anything else is
@@ -180,7 +209,7 @@ export function resolveCitation(doc: Pick<DocumentReport, 'sheets'>, citation: C
   if (!documentLevel && !sheet) result.missing.push({ kind: 'sheet', label: `Sheet "${citation.sheet}"` });
   // A cell exists only when its own row holds that column key. A blank cell is
   // absent from the row, while 0, false and "" are real values.
-  const rowsByNumber = new Map((sheet?.rows ?? []).map((row) => [row.number, row]));
+  const rowsByNumber = sheet ? rowIndex(sheet) : new Map<number, Row>();
   for (const number of citation.rows) {
     if (rowsByNumber.has(number)) result.rows.push(number);
     else result.missing.push({ kind: 'row', label: `Row ${number}` });

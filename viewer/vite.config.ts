@@ -1,5 +1,6 @@
 /// <reference types="vitest/config" />
 import { readFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 import tailwindcss from '@tailwindcss/vite';
@@ -17,15 +18,29 @@ const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; connect-sr
 /**
  * Serve the repository's sample report at /examples/output/report.json in dev
  * and copy it into dist on build, so the JSON is never duplicated in git.
+ * The build fails when the sample is missing; dev answers a plain 404.
  */
 function sampleReport(): Plugin {
   return {
     name: 'sample-report',
     configureServer(server) {
-      server.middlewares.use(`/${REPORT_PATH}`, (_request, response) => {
-        response.setHeader('Content-Type', 'application/json; charset=utf-8');
-        response.setHeader('Cache-Control', 'no-store');
-        response.end(readFileSync(reportFile));
+      server.middlewares.use((request, response, next) => {
+        const { pathname } = new URL(request.url ?? '/', 'http://localhost');
+        if (pathname !== `/${REPORT_PATH}` || (request.method !== 'GET' && request.method !== 'HEAD')) {
+          next();
+          return;
+        }
+        readFile(reportFile).then((body) => {
+          response.setHeader('Content-Type', 'application/json; charset=utf-8');
+          response.setHeader('Content-Length', body.length);
+          response.setHeader('Cache-Control', 'no-store');
+          response.end(request.method === 'HEAD' ? undefined : body);
+        }, () => {
+          // Never echo the local file path back to the page.
+          response.statusCode = 404;
+          response.setHeader('Content-Type', 'text/plain; charset=utf-8');
+          response.end('Sample report not found.');
+        });
       });
     },
     generateBundle() {

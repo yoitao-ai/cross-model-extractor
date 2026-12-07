@@ -28,8 +28,9 @@ The report also records three injected model errors.
 
 ## Interactive Audit Report Viewer
 
-`viewer/` is a React, TypeScript, Vite, and Tailwind CSS app. It needs Node.js 22.12 or
-later. Start it on loopback:
+`viewer/` is a React, TypeScript, Vite, and Tailwind CSS app. It needs Node.js 22.22.2 or a
+later 22.x, 24.15.0 or a later 24.x, or 26.0.0 and later, the range its locked test tools
+require. CI uses Node.js 22.22.2. Start it on loopback:
 
 ```sh
 cd viewer
