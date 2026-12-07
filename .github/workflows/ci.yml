@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install dependencies
+        run: |
+          python -m pip install uv
+          uv sync --locked --dev --python "${{ matrix.python-version }}"
+      - run: uv run pytest -v
+      - run: uv run ruff check src tests examples
+      - name: Reproduce fictional inputs and report
+        run: |
+          uv run python examples/generate_samples.py
+          uv run python examples/run_sample.py
+          git diff --exit-code -- examples/sample_data examples/output/report.json
