@@ -10,7 +10,7 @@ from http.client import IncompleteRead
 from typing import Protocol
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
-from urllib.request import Request, urlopen
+from urllib.request import ProxyHandler, Request, build_opener, urlopen
 
 from .models import CatalogItem, ExtractedComponent, ExtractedFormula, ModelRunOutput, TokenUsage
 
@@ -77,6 +77,8 @@ class OpenAICompatibleProvider:
             or parsed.fragment
         ):
             raise ValueError("OPENAI_BASE_URL must be an HTTP(S) base URL without credentials.")
+        if parsed.scheme == "http" and parsed.hostname not in {"localhost", "127.0.0.1", "::1"}:
+            raise ValueError("OPENAI_BASE_URL requires HTTPS for non-loopback hosts.")
         if not math.isfinite(timeout) or timeout <= 0:
             raise ValueError("Provider timeout must be finite and positive.")
         self._url = f"{base_url.rstrip('/')}/chat/completions"
@@ -103,8 +105,10 @@ class OpenAICompatibleProvider:
             headers={"Content-Type": "application/json"},
         )
         request.add_unredirected_header("Authorization", f"Bearer {self._api_key}")
+        # Keep cleartext loopback requests off configured network proxies.
+        open_response = build_opener(ProxyHandler({})).open if request.type == "http" else urlopen
         try:
-            with urlopen(request, timeout=self.timeout) as response:
+            with open_response(request, timeout=self.timeout) as response:
                 envelope = json.load(response)
         except HTTPError as error:
             error.close()
@@ -119,9 +123,12 @@ class OpenAICompatibleProvider:
 
         usage = None
         try:
-            if envelope.get("usage") is not None:
-                raw_usage = envelope["usage"]
-                usage = TokenUsage(raw_usage["prompt_tokens"], raw_usage["completion_tokens"])
+            raw_usage = envelope["usage"]
+            usage = TokenUsage(raw_usage["prompt_tokens"], raw_usage["completion_tokens"])
+        except (KeyError, TypeError, ValueError):
+            pass
+
+        try:
             choice = envelope["choices"][0]
             if choice.get("finish_reason") not in {None, "stop"}:
                 raise ValueError

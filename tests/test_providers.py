@@ -1,6 +1,7 @@
 import io
 import json
 from dataclasses import asdict
+from types import SimpleNamespace
 from urllib.error import HTTPError
 
 import pytest
@@ -91,6 +92,53 @@ def test_provider_requires_environment_key(monkeypatch):
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     with pytest.raises(ValueError, match="OPENAI_API_KEY"):
         OpenAICompatibleProvider("test-model")
+
+
+@pytest.mark.parametrize("host", ["example.invalid", "localhost.example.invalid", "127.0.0.2"])
+def test_provider_requires_https_for_remote_hosts(monkeypatch, host):
+    monkeypatch.setenv("OPENAI_API_KEY", "mock-credential")
+    monkeypatch.setenv("OPENAI_BASE_URL", f"http://{host}/v1")
+    with pytest.raises(ValueError, match="requires HTTPS"):
+        OpenAICompatibleProvider("test-model")
+
+
+@pytest.mark.parametrize("host", ["localhost", "127.0.0.1", "[::1]"])
+def test_provider_allows_direct_http_for_loopback(monkeypatch, example, host):
+    monkeypatch.setenv("OPENAI_API_KEY", "mock-credential")
+    monkeypatch.setenv("OPENAI_BASE_URL", f"http://{host}:8000/v1")
+    provider = OpenAICompatibleProvider("test-model")
+
+    def respond(request, timeout):
+        assert request.full_url == f"http://{host}:8000/v1/chat/completions"
+        assert request.get_header("Authorization") == "Bearer mock-credential"
+        envelope = {"choices": [{"message": {"content": json.dumps(asdict(example.answer))}}]}
+        return io.BytesIO(json.dumps(envelope).encode())
+
+    def direct_opener(proxy_handler):
+        assert proxy_handler.proxies == {}
+        return SimpleNamespace(open=respond)
+
+    monkeypatch.setattr("cross_model_extractor.providers.build_opener", direct_opener)
+    output = provider.extract(make_sheet_dump(example.sheets), example.catalog, PROMPT)
+    assert output.formulas == example.answer.formulas
+
+
+@pytest.mark.parametrize(
+    "usage", [{"prompt_tokens": 7}, {"prompt_tokens": 7, "completion_tokens": "3"}]
+)
+def test_invalid_usage_preserves_valid_extraction(provider, monkeypatch, example, usage):
+    envelope = {
+        "choices": [{"message": {"content": json.dumps(asdict(example.answer))}}],
+        "usage": usage,
+    }
+    monkeypatch.setattr(
+        "cross_model_extractor.providers.urlopen",
+        lambda *args, **kwargs: io.BytesIO(json.dumps(envelope).encode()),
+    )
+    output = provider.extract(make_sheet_dump(example.sheets), example.catalog, PROMPT)
+    assert output.formulas == example.answer.formulas
+    assert output.confidence == example.answer.confidence
+    assert output.usage is None
 
 
 def test_truncated_response_counts_usage_but_cannot_pass(provider, monkeypatch, example):
