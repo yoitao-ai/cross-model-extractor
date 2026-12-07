@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Audit Report Viewer · Cross-model extractor</title>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.mjs"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="masthead__brand">
+      <p class="eyebrow">Cross-model extractor</p>
+      <h1>Audit Report Viewer</h1>
+    </div>
+    <div class="masthead__source">
+      <span class="masthead__label">Report</span>
+      <span id="source-label" class="mono">Loading…</span>
+    </div>
+    <label class="button" for="file-input">
+      Load local <span class="mono">report.json</span>
+      <input id="file-input" class="visually-hidden" type="file" accept=".json,application/json">
+    </label>
+  </header>
+
+  <div id="error" class="error" role="alert" hidden></div>
+
+  <main id="app">
+    <section class="dropzone" aria-label="Load a report">
+      <h2>Drop a <span class="mono">report.json</span> here</h2>
+      <p>Or use <strong>Load local report.json</strong>. Served over HTTP, the viewer opens
+        <span class="mono">examples/output/report.json</span> automatically.</p>
+      <p class="boot-note">This page needs JavaScript modules, which browsers block on
+        <span class="mono">file://</span> URLs. From the repository root, run
+        <span class="mono">python3 -m http.server 8000</span> and open
+        <span class="mono">http://127.0.0.1:8000/viewer/</span>.</p>
+    </section>
+  </main>
+
+  <div id="drop-overlay" class="drop-overlay" hidden>
+    <p>Release to load <span class="mono">report.json</span></p>
+  </div>
+</body>
+</html>
