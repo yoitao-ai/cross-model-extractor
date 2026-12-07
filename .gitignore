@@ -9,3 +9,5 @@ dist/
 .env
 .*-checkpoints/
 /output/
+viewer/node_modules/
+viewer/dist/

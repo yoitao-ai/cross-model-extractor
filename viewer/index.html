@@ -3,45 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy"
-        content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
   <title>Audit Report Viewer · Cross-model extractor</title>
-  <link rel="stylesheet" href="styles.css">
-  <script type="module" src="app.mjs"></script>
+  <script type="module" src="/src/main.tsx"></script>
 </head>
 <body>
-  <header class="masthead">
-    <div class="masthead__brand">
-      <p class="eyebrow">Cross-model extractor</p>
-      <h1>Audit Report Viewer</h1>
-    </div>
-    <div class="masthead__source">
-      <span class="masthead__label">Report</span>
-      <span id="source-label" class="mono">Not loaded</span>
-    </div>
-    <label class="button needs-js" for="file-input">
-      Load local <span class="mono">report.json</span>
-      <input id="file-input" class="visually-hidden" type="file" accept=".json,application/json">
-    </label>
-  </header>
-
-  <div id="error" class="error" role="alert" hidden></div>
-
-  <main id="app">
-    <section class="dropzone" aria-label="Load a report">
-      <h2 class="no-js">Open this viewer over HTTP</h2>
-      <p class="boot-note no-js">Browsers block JavaScript modules on
-        <span class="mono">file://</span> URLs, so this page cannot run from here. From the
-        repository root, run <span class="mono">python3 -m http.server 8000 --bind 127.0.0.1</span>
-        and open <span class="mono">http://127.0.0.1:8000/viewer/</span>.</p>
-      <h2 class="needs-js">Drop a <span class="mono">report.json</span> here</h2>
-      <p class="needs-js">Or use <strong>Load local report.json</strong>. Served over HTTP, the
-        viewer opens <span class="mono">examples/output/report.json</span> automatically.</p>
-    </section>
-  </main>
-
-  <div id="drop-overlay" class="drop-overlay" hidden>
-    <p>Release to load <span class="mono">report.json</span></p>
+  <div id="root">
+    <main>
+      <h1 style="font-size: 1.4rem;">Open this viewer over HTTP</h1>
+      <p>Browsers block JavaScript modules on <code>file://</code> URLs, so this page cannot run
+        from here. In <code>viewer/</code>, run <code>npm run dev</code> or, after a build,
+        <code>npm run preview</code>, then open the printed <code>http://127.0.0.1</code> address.</p>
+    </main>
   </div>
 </body>
 </html>

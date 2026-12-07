@@ -1,0 +1,67 @@
+@import "tailwindcss";
+
+/* Editorial light workstation theme. Text colors keep at least 4.5:1 contrast
+   on both the paper and panel backgrounds. */
+@theme {
+  --color-paper: #fbfaf7;
+  --color-panel: #ffffff;
+  --color-ink: #1b1d21;
+  --color-ink-2: #4a4f57;
+  --color-ink-3: #62676f;
+  --color-rule: #e4e1d9;
+  --color-rule-strong: #cfcbc0;
+  --color-accent: #23407a;
+  --color-accent-soft: #e9eef8;
+  --color-pass: #1d6b40;
+  --color-pass-bg: #e6f3eb;
+  --color-recheck: #1b5a88;
+  --color-recheck-bg: #e5eff8;
+  --color-review: #7d4e00;
+  --color-review-bg: #fbf0d9;
+  --color-incomplete: #a02828;
+  --color-incomplete-bg: #fbe7e5;
+  --color-hit-row: #fff6cc;
+  --color-hit-cell: #ffdf7a;
+  --color-hit-edge: #b97800;
+
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-serif: "Iowan Old Style", "Charter", "Source Serif Pro", Georgia, serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+}
+
+@layer base {
+  :root { color-scheme: light; }
+  body {
+    @apply bg-paper font-sans text-[14px] leading-[1.45] text-ink antialiased;
+  }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-accent; }
+}
+
+/* The source grid: spreadsheet-like cells, row headers that stay in view, and
+   the highlight classes the reveal logic looks for. */
+@layer components {
+  .sheet-grid {
+    @apply border-separate border-spacing-0 font-mono text-[13px] tabular-nums;
+  }
+  .sheet-grid th,
+  .sheet-grid td {
+    @apply border-r border-b border-rule px-2 py-1 whitespace-nowrap;
+  }
+  .sheet-grid thead th {
+    @apply sticky top-0 z-10 bg-paper text-center text-xs font-semibold text-ink-2;
+  }
+  .sheet-grid tbody th {
+    @apply sticky left-0 z-[5] bg-paper text-right text-xs font-semibold text-ink-2;
+  }
+  .sheet-grid thead th.corner {
+    @apply left-0 z-20;
+  }
+  .sheet-grid td.numeric { @apply text-right; }
+  .sheet-grid .gap-left { @apply border-l-2 border-l-rule-strong [border-left-style:dashed]; }
+  .sheet-grid tr.gap-before > * { @apply border-t-2 border-t-rule-strong [border-top-style:dashed]; }
+  .sheet-grid tr.hit-row > td { @apply bg-hit-row; }
+  .sheet-grid tr.hit-row > th { @apply bg-hit-cell text-ink; }
+  .sheet-grid td.hit-cell {
+    @apply bg-hit-cell font-semibold text-ink shadow-[inset_0_0_0_2px_var(--color-hit-edge)];
+  }
+}

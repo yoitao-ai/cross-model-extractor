@@ -28,23 +28,35 @@ The report also records three injected model errors.
 
 ## Interactive Audit Report Viewer
 
-`viewer/` is a static page with no build step or external dependencies. Serve the repository
-root and open it:
+`viewer/` is a React, TypeScript, Vite, and Tailwind CSS app. It needs Node.js 22.12 or
+later. Start it on loopback:
 
 ```sh
-python3 -m http.server 8000 --bind 127.0.0.1   # then open http://127.0.0.1:8000/viewer/
+cd viewer
+npm install
+npm run dev        # serves http://127.0.0.1:5173/ (or the next free port)
 ```
 
-The page loads `examples/output/report.json` automatically. To inspect another run, drag a
-`report.json` onto the page or use **Load local report.json**. The viewer shows the batch
-summary and cost ledger, each document's decision with its reasons, Models A and B side by
-side with the optional Model C recheck, and the source sheet. Selecting an issue or an
-accepted formula highlights the cited rows and cells. Citations that point outside the source
-are listed without being highlighted. The injected error tests open as full document reports.
-Report text is rendered as plain text. Browsers block JavaScript modules on `file://` URLs,
-so open the page over HTTP. The viewer reads the data interface in
-[the frontend contract](docs/FRONTEND_CONTRACT.md). Its helper tests run with
-`node --test viewer/view-model.test.mjs`.
+The dev server serves `examples/output/report.json` at `/examples/output/report.json`, and
+the page loads it automatically. To inspect another run, drag a `report.json` onto the page
+or use **Load local report.json**. Only the newest load, sample or local, can replace the
+report or show an error. The viewer shows the batch summary and cost ledger, each document's
+decision with its reasons, Models A and B side by side with the optional Model C recheck, and
+the source sheet. **Locate** on an issue or formula highlights the cited rows and cells.
+Citations that point outside the source are listed without being highlighted. The injected
+error tests open as full document reports. Report text is always rendered as plain text. The
+viewer reads the data interface in [the frontend contract](docs/FRONTEND_CONTRACT.md).
+
+```sh
+npm run typecheck  # tsc --noEmit with strict settings
+npm test           # Vitest and Testing Library
+npm run build      # writes dist/, including a copy of the sample report
+npm run preview    # serves the built dist/ on 127.0.0.1
+```
+
+The built page sets a Content Security Policy that only allows its own origin. Browsers block
+JavaScript modules on `file://` URLs, so serve `dist/` over HTTP instead of opening it as a
+file.
 
 ## Run with configured providers
 
