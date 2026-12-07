@@ -26,8 +26,25 @@ The sample writes [examples/output/report.json](examples/output/report.json). It
 a standard table, shifted columns, two formulas on one sheet, and conflicting quantities.
 The report also records three injected model errors.
 
-The static report viewer is planned under `viewer/`. Its data interface is documented in
-[the frontend contract](docs/FRONTEND_CONTRACT.md).
+## Interactive Audit Report Viewer
+
+`viewer/` is a static page with no build step or external dependencies. Serve the repository
+root and open it:
+
+```sh
+python3 -m http.server 8000   # then open http://127.0.0.1:8000/viewer/
+```
+
+The page loads `examples/output/report.json` automatically. To inspect another run, drag a
+`report.json` onto the page or use **Load local report.json**. The viewer shows the batch
+summary and cost ledger, each document's decision with its reasons, Models A and B side by
+side with the optional Model C recheck, and the source sheet. Selecting an issue or an
+accepted formula highlights the cited rows and cells. Citations that point outside the source
+are listed without being highlighted. The injected error tests open as full document reports.
+Report text is rendered as plain text. Browsers block JavaScript modules on `file://` URLs,
+so open the page over HTTP. The viewer reads the data interface in
+[the frontend contract](docs/FRONTEND_CONTRACT.md). Its helper tests run with
+`node --test viewer/view-model.test.mjs`.
 
 ## Run with configured providers
 
