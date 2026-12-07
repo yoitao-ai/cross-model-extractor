@@ -1,7 +1,8 @@
 // Loads a report, keeps view state, and re-renders on change.
 
-import { h, renderDocument, renderDocumentList, renderInjections, renderOverview } from './render.mjs';
-import { ReportError, parseReport, validateReport } from './view-model.mjs';
+import { h, onTabKeydown, renderDocument, renderDocumentList, renderInjections, renderOverview } from './render.mjs';
+import { ReportError, parseReport, validateReport } from './report-schema.mjs';
+import { createLoader } from './view-model.mjs';
 
 const SAMPLE_URL = '../examples/output/report.json';
 
@@ -68,16 +69,18 @@ function detailContext() {
 }
 
 function tabs(report) {
-  const tab = (view, label, count) => h('button', {
+  const tab = (view, label) => h('button', {
     type: 'button',
     role: 'tab',
     class: 'view-tab',
     id: `tab-${view}`,
     'aria-selected': String(state.view === view),
     'aria-controls': 'view-panel',
+    tabindex: state.view === view ? '0' : '-1',
+    dataset: { focusKey: `view:${view}` },
     onclick: () => actions.setView(view),
   }, label, h('span', { class: 'count num' }, report[view === 'documents' ? 'documents' : 'injected_errors'].length));
-  return h('div', { class: 'view-tabs', role: 'tablist', 'aria-label': 'Report sections' },
+  return h('div', { class: 'view-tabs', role: 'tablist', 'aria-label': 'Report sections', onkeydown: onTabKeydown },
     tab('documents', 'Documents'), tab('injections', 'Injected error tests'));
 }
 
@@ -93,6 +96,9 @@ function documentsView(report) {
 function render({ revealHighlight = false } = {}) {
   const report = state.report;
   if (!report) return;
+  // Re-rendering replaces every node, so remember which control had focus and
+  // put focus back on its replacement.
+  const focusKey = app.contains(document.activeElement) ? document.activeElement.dataset.focusKey : undefined;
   const scroll = {};
   for (const node of app.querySelectorAll('[data-keep-scroll]')) {
     scroll[node.dataset.keepScroll] = [node.scrollTop, node.scrollLeft];
@@ -113,13 +119,20 @@ function render({ revealHighlight = false } = {}) {
     const saved = scroll[node.dataset.keepScroll];
     if (saved) [node.scrollTop, node.scrollLeft] = saved;
   }
+  if (focusKey) {
+    const target = Array.from(app.querySelectorAll('[data-focus-key]'))
+      .find((node) => node.dataset.focusKey === focusKey);
+    target?.focus({ preventScroll: true });
+  }
   if (revealHighlight) {
-    const target = app.querySelector('.hit-cell, .hit-row') ?? app.querySelector('[data-region="grid"]');
+    // The cell first, so a wide sheet also scrolls sideways to it.
+    const target = app.querySelector('.hit-cell') ?? app.querySelector('.hit-row')
+      ?? app.querySelector('[data-region="grid"]');
     target?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
   }
 }
 
-function load(report, label) {
+function show(report, { label }) {
   state.report = report;
   state.view = 'documents';
   state.docIndex = 0;
@@ -130,20 +143,27 @@ function load(report, label) {
   render();
 }
 
-async function loadFile(file) {
-  try {
-    load(parseReport(await file.text()), file.name);
-  } catch (error) {
-    showError(`Could not load ${file.name}`, error instanceof ReportError ? error.message : String(error));
-  }
+function showLoadError(error, { title, hint = '' }) {
+  if (!state.report) sourceLabel.textContent = 'No report loaded';
+  showError(title, `${error instanceof ReportError ? error.message : String(error)}${hint}`);
 }
 
-async function loadSample() {
+// The sample fetch and every local file read share one sequence, so only the
+// newest load can change the report, the header, or the error banner.
+const startLoad = createLoader({ onReport: show, onError: showLoadError });
+
+function loadFile(file) {
+  startLoad(async () => parseReport(await file.text()),
+    { label: file.name, title: `Could not load ${file.name}` });
+}
+
+function loadSample() {
   if (location.protocol === 'file:') {
     sourceLabel.textContent = 'No report loaded';
     return;
   }
-  try {
+  sourceLabel.textContent = 'Loading…';
+  startLoad(async () => {
     const response = await fetch(SAMPLE_URL, { cache: 'no-store' });
     if (!response.ok) throw new ReportError(`GET ${SAMPLE_URL} returned HTTP ${response.status}.`);
     let data;
@@ -152,12 +172,12 @@ async function loadSample() {
     } catch (error) {
       throw new ReportError(`The sample report is not valid JSON: ${error.message}`);
     }
-    load(validateReport(data), 'examples/output/report.json');
-  } catch (error) {
-    sourceLabel.textContent = 'No report loaded';
-    showError('Could not load the sample report',
-      `${error instanceof ReportError ? error.message : String(error)}\nLoad a local report.json instead.`);
-  }
+    return validateReport(data);
+  }, {
+    label: 'examples/output/report.json',
+    title: 'Could not load the sample report',
+    hint: '\nLoad a local report.json instead.',
+  });
 }
 
 // ---------------------------------------------------------------- file picker and drag-and-drop

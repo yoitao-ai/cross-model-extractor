@@ -17,9 +17,9 @@
     </div>
     <div class="masthead__source">
       <span class="masthead__label">Report</span>
-      <span id="source-label" class="mono">Loading…</span>
+      <span id="source-label" class="mono">Not loaded</span>
     </div>
-    <label class="button" for="file-input">
+    <label class="button needs-js" for="file-input">
       Load local <span class="mono">report.json</span>
       <input id="file-input" class="visually-hidden" type="file" accept=".json,application/json">
     </label>
@@ -29,13 +29,14 @@
 
   <main id="app">
     <section class="dropzone" aria-label="Load a report">
-      <h2>Drop a <span class="mono">report.json</span> here</h2>
-      <p>Or use <strong>Load local report.json</strong>. Served over HTTP, the viewer opens
-        <span class="mono">examples/output/report.json</span> automatically.</p>
-      <p class="boot-note">This page needs JavaScript modules, which browsers block on
-        <span class="mono">file://</span> URLs. From the repository root, run
-        <span class="mono">python3 -m http.server 8000</span> and open
-        <span class="mono">http://127.0.0.1:8000/viewer/</span>.</p>
+      <h2 class="no-js">Open this viewer over HTTP</h2>
+      <p class="boot-note no-js">Browsers block JavaScript modules on
+        <span class="mono">file://</span> URLs, so this page cannot run from here. From the
+        repository root, run <span class="mono">python3 -m http.server 8000 --bind 127.0.0.1</span>
+        and open <span class="mono">http://127.0.0.1:8000/viewer/</span>.</p>
+      <h2 class="needs-js">Drop a <span class="mono">report.json</span> here</h2>
+      <p class="needs-js">Or use <strong>Load local report.json</strong>. Served over HTTP, the
+        viewer opens <span class="mono">examples/output/report.json</span> automatically.</p>
     </section>
   </main>
 

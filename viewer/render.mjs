@@ -1,16 +1,18 @@
 // DOM builders. Report data only ever reaches the page through text nodes,
 // textContent, or attribute setters; this module never assigns HTML strings.
 
+import { STATUSES } from './report-schema.mjs';
 import {
   ROLE_LABELS,
-  STATUSES,
   attemptTimeline,
+  columnNumber,
   documentSummary,
   formatCell,
   formatCost,
   formatInteger,
   formulaCitation,
   ledgerRows,
+  outputExtras,
   reasonLabel,
   recheckState,
   resolveCitation,
@@ -35,6 +37,21 @@ export function h(tag, props = {}, ...children) {
     node.append(child instanceof Node ? child : document.createTextNode(String(child)));
   }
   return node;
+}
+
+/**
+ * Arrow keys, Home and End move between the tabs of a tablist. Selection
+ * follows focus; the re-render restores focus through data-focus-key.
+ */
+export function onTabKeydown(event) {
+  const tabs = [...event.currentTarget.querySelectorAll('[role="tab"]')];
+  const current = tabs.indexOf(event.target);
+  const next = { ArrowLeft: current - 1, ArrowRight: current + 1, Home: 0, End: tabs.length - 1 }[event.key];
+  if (current < 0 || next === undefined) return;
+  event.preventDefault();
+  const tab = tabs[(next + tabs.length) % tabs.length];
+  tab.focus();
+  tab.click();
 }
 
 const mono = (text, className = '') => h('span', { class: `mono ${className}`.trim() }, text);
@@ -67,6 +84,7 @@ export function renderOverview(report, ledgerMode, actions) {
         type: 'button',
         class: 'segmented__option',
         'aria-pressed': String(ledgerMode === mode),
+        dataset: { focusKey: `ledger:${mode}` },
         onclick: () => actions.setLedgerMode(mode),
       }, label)));
 
@@ -96,10 +114,11 @@ export function renderOverview(report, ledgerMode, actions) {
 // ---------------------------------------------------------------- issues and citations
 
 /**
- * An issue or formula with its location. When it cites anything, it becomes a
- * button that highlights the cited rows and cells in the source grid.
+ * An issue or formula with its location. When it cites anything, a Locate
+ * button highlights the cited rows and cells in the source grid. The button
+ * holds only its label, so a formula's table keeps its table semantics.
  */
-function citationItem({ doc, key, citation, ctx, body, tone }) {
+function citationItem({ doc, key, citation, ctx, title, label, detail = null, tone }) {
   const resolved = resolveCitation(doc, citation);
   const hasLocation = (citation.rows?.length ?? 0) + (citation.cells?.length ?? 0) > 0
     || (citation.sheet !== null && citation.sheet !== undefined);
@@ -116,42 +135,45 @@ function citationItem({ doc, key, citation, ctx, body, tone }) {
   const missing = resolved.missing.length
     ? h('span', { class: 'cite__missing' }, `Not in source: ${resolved.missing.map((m) => m.label).join(', ')}`)
     : null;
-  const active = ctx.highlight?.key === key;
-  if (!hasLocation) {
-    return h('div', { class: `cite cite--static cite--${tone}` }, body, where);
-  }
-  return h('button', {
+  const active = hasLocation && ctx.highlight?.key === key;
+  const locate = hasLocation ? h('button', {
     type: 'button',
-    class: `cite cite--${tone}`,
+    class: 'cite__locate',
     'aria-pressed': String(active),
+    'aria-label': `Locate ${label} in the source sheet`,
+    dataset: { focusKey: `cite:${key}` },
     onclick: () => ctx.cite(key, citation, resolved),
-  }, body, where, missing);
+  }, 'Locate') : null;
+  return h('div', { class: `cite cite--${tone} ${active ? 'cite--active' : ''}`.trim() },
+    h('div', { class: 'cite__head' }, title, locate),
+    detail, where, missing);
 }
 
-function issueBody(issue) {
-  return h('span', { class: 'cite__body' }, mono(issue.code, 'cite__code'), h('span', {}, issue.message));
-}
-
-function issueList(doc, issues, keyPrefix, ctx, tone) {
+function issueList(doc, issues, keyPrefix, ctx, tone, owner = '') {
   return h('ul', { class: 'issues' }, issues.map((issue, index) => h('li', {},
-    citationItem({ doc, key: `${keyPrefix}:${index}`, citation: issue, ctx, body: issueBody(issue), tone }))));
+    citationItem({
+      doc, key: `${keyPrefix}:${index}`, citation: issue, ctx, tone, label: `${owner}${issue.code}`,
+      title: h('span', { class: 'cite__body' }, mono(issue.code, 'cite__code'), h('span', {}, issue.message)),
+    }))));
 }
 
-function formulaItem(doc, formula, key, ctx, tone = 'formula') {
+function formulaItem(doc, formula, key, ctx, tone = 'formula', owner = 'accepted ') {
   const total = formula.components.reduce((sum, component) => sum + component.parts, 0);
-  const body = h('span', { class: 'formula' },
-    h('span', { class: 'formula__head' },
-      mono(formula.parent_code, 'formula__code'),
-      h('span', { class: 'formula__at' }, 'at ', mono(formula.parent_cell))),
-    h('table', { class: 'formula__table' },
-      h('thead', {}, h('tr', {}, h('th', {}, 'Row'), h('th', {}, 'Component'), h('th', { class: 'r' }, 'Parts'))),
-      h('tbody', {}, formula.components.map((component) => h('tr', {},
-        h('td', { class: 'num' }, component.row),
-        h('td', { class: 'mono' }, component.code),
-        h('td', { class: 'num r' }, component.parts)))),
-      h('tfoot', {}, h('tr', {}, h('td', { colspan: '2' }, 'Total'),
-        h('td', { class: 'num r' }, Number(total.toPrecision(12)))))));
-  return citationItem({ doc, key, citation: formulaCitation(formula), ctx, body, tone });
+  const title = h('span', { class: 'formula__head' },
+    mono(formula.parent_code, 'formula__code'),
+    h('span', { class: 'formula__at' }, 'at ', mono(formula.parent_cell)));
+  const table = h('table', { class: 'formula__table' },
+    h('thead', {}, h('tr', {}, h('th', {}, 'Row'), h('th', {}, 'Component'), h('th', { class: 'r' }, 'Parts'))),
+    h('tbody', {}, formula.components.map((component) => h('tr', {},
+      h('td', { class: 'num' }, component.row),
+      h('td', { class: 'mono' }, component.code),
+      h('td', { class: 'num r' }, component.parts)))),
+    h('tfoot', {}, h('tr', {}, h('td', { colspan: '2' }, 'Total'),
+      h('td', { class: 'num r' }, Number(total.toPrecision(12))))));
+  return citationItem({
+    doc, key, citation: formulaCitation(formula), ctx, tone, title, detail: table,
+    label: `${owner}formula ${formula.parent_code} at ${formula.parent_cell}`,
+  });
 }
 
 // ---------------------------------------------------------------- model comparison
@@ -189,6 +211,7 @@ function runCard(doc, run, ctx, recheck) {
   const hard = issues.filter((item) => item.kind === 'hard').map((item) => item.issue);
   const missing = issues.filter((item) => item.kind === 'missing').map((item) => item.issue);
   const selected = doc.decision.selected_role === run.role;
+  const extras = outputExtras(run);
   return h('article', { class: `run run--${run.role} ${selected ? 'run--selected' : ''}` },
     h('header', { class: 'run__head' },
       roleChip(run.role),
@@ -202,19 +225,22 @@ function runCard(doc, run, ctx, recheck) {
       h('div', {}, h('dt', {}, 'Confidence'), h('dd', {},
         run.output ? confidenceMeter(run.output.confidence) : h('span', { class: 'muted' }, 'No output'))),
       h('div', {}, h('dt', {}, 'Source checks'), h('dd', {},
-        run.checks ? pill(run.checks.passed) : h('span', { class: 'muted' }, 'Not checked')))),
+        run.checks ? pill(run.checks.passed) : h('span', { class: 'muted' }, 'Not checked'))),
+      extras.model ? h('div', {}, h('dt', {}, 'Output model'), h('dd', {}, mono(extras.model, 'run__model'))) : null,
+      extras.usage ? h('div', {}, h('dt', {}, 'Output usage'), h('dd', { class: 'num' },
+        `${formatInteger(extras.usage.input_tokens)} in · ${formatInteger(extras.usage.output_tokens)} out`)) : null),
     h('section', { class: 'run__section' }, h('h5', {}, 'Attempts'), attemptsView(run)),
     h('section', { class: 'run__section' },
       h('h5', {}, 'Hard failures ', h('span', { class: 'count num' }, hard.length)),
-      hard.length ? issueList(doc, hard, `run:${run.role}:hard`, ctx, 'hard') : h('p', { class: 'muted' }, 'None')),
+      hard.length ? issueList(doc, hard, `run:${run.role}:hard`, ctx, 'hard', `${ROLE_LABELS[run.role]} `) : h('p', { class: 'muted' }, 'None')),
     h('section', { class: 'run__section' },
       h('h5', {}, 'Missing rows ', h('span', { class: 'count num' }, missing.length)),
-      missing.length ? issueList(doc, missing, `run:${run.role}:missing`, ctx, 'missing') : h('p', { class: 'muted' }, 'None')),
+      missing.length ? issueList(doc, missing, `run:${run.role}:missing`, ctx, 'missing', `${ROLE_LABELS[run.role]} `) : h('p', { class: 'muted' }, 'None')),
     h('section', { class: 'run__section' },
       h('h5', {}, 'Extracted formulas ', h('span', { class: 'count num' }, run.output ? run.output.formulas.length : 0)),
       run.output && run.output.formulas.length
         ? h('ul', { class: 'formulas' }, run.output.formulas.map((formula, index) =>
-          h('li', {}, formulaItem(doc, formula, `run:${run.role}:formula:${index}`, ctx, 'extracted'))))
+          h('li', {}, formulaItem(doc, formula, `run:${run.role}:formula:${index}`, ctx, 'extracted', `${ROLE_LABELS[run.role]} `))))
         : h('p', { class: 'muted' }, run.output ? 'None' : 'No usable output')));
 }
 
@@ -240,21 +266,32 @@ function comparison(doc, ctx) {
 
 function sourceGrid(doc, ctx) {
   if (!doc.sheets.length) return h('p', { class: 'empty-note' }, 'No source sheets are recorded.');
-  const sheet = doc.sheets.find((candidate) => candidate.name === ctx.sheetName) ?? doc.sheets[0];
+  const sheetIndex = Math.max(0, doc.sheets.findIndex((candidate) => candidate.name === ctx.sheetName));
+  const sheet = doc.sheets[sheetIndex];
   const resolved = ctx.highlight?.resolved;
   const onSheet = resolved && resolved.sheet === sheet.name;
   const rowSet = new Set(onSheet ? resolved.rows : []);
   const cellSet = new Set(onSheet ? resolved.cells : []);
-  const columns = sheetColumns(sheet);
+  const { columns, hidden } = sheetColumns(sheet);
 
-  const tabs = h('div', { class: 'sheet-tabs', role: 'tablist', 'aria-label': 'Source sheets' },
-    doc.sheets.map((candidate) => h('button', {
+  const tabs = h('div', { class: 'sheet-tabs', role: 'tablist', 'aria-label': 'Source sheets', onkeydown: onTabKeydown },
+    doc.sheets.map((candidate, index) => h('button', {
       type: 'button',
       role: 'tab',
       class: 'sheet-tab',
-      'aria-selected': String(candidate === sheet),
+      id: `sheet-tab-${index}`,
+      'aria-selected': String(index === sheetIndex),
+      'aria-controls': 'sheet-panel',
+      tabindex: index === sheetIndex ? '0' : '-1',
+      dataset: { focusKey: `sheet:${index}` },
       onclick: () => ctx.selectSheet(candidate.name),
     }, candidate.name, candidate.is_reference ? h('span', { class: 'tag tag--ref' }, 'Reference') : null)));
+
+  // Only populated columns are drawn, under their original letters. A dashed
+  // edge marks where empty columns were skipped.
+  const skipsBefore = columns.map((column, index) =>
+    index > 0 && columnNumber(column) > columnNumber(columns[index - 1]) + 1);
+  const colClass = (index) => (skipsBefore[index] ? 'gap-left' : null);
 
   let previous = 0;
   const body = sheet.rows.map((row) => {
@@ -263,19 +300,19 @@ function sourceGrid(doc, ctx) {
     const rowHit = rowSet.has(row.number);
     return h('tr', { class: `${rowHit ? 'hit-row' : ''} ${gap ? 'gap-before' : ''}`.trim() || null, dataset: { row: String(row.number) } },
       h('th', { scope: 'row', class: 'num' }, row.number),
-      columns.map((column) => {
+      columns.map((column, index) => {
         const cell = formatCell(row.cells[column], column, row.percentage_columns);
         const hit = cellSet.has(`${column}${row.number}`);
         const numeric = typeof row.cells[column] === 'number';
         return h('td', {
-          class: `${hit ? 'hit-cell' : ''} ${numeric ? 'num r' : ''}`.trim() || null,
+          class: [hit ? 'hit-cell' : '', numeric ? 'num r' : '', colClass(index) ?? ''].join(' ').trim() || null,
           title: cell.raw === null ? null : `Raw value: ${cell.raw}`,
         }, cell.text);
       }));
   });
 
   const status = !resolved
-    ? 'Select an issue or formula to highlight its source rows and cells.'
+    ? 'Select Locate on an issue or formula to highlight its source rows and cells.'
     : resolved.documentLevel && !resolved.rows.length && !resolved.cells.length
       ? 'Document-level citation: nothing to highlight in the grid.'
       : !resolved.sheetFound
@@ -286,13 +323,16 @@ function sourceGrid(doc, ctx) {
 
   return h('div', { class: 'grid-panel' },
     tabs,
-    sheet.is_reference ? h('p', { class: 'fineprint' }, 'Reference sheet: kept in the report and excluded from extraction.') : null,
-    h('p', { class: 'grid-status', role: 'status' }, status),
-    h('div', { class: 'grid-scroll', dataset: { keepScroll: 'grid' } },
-      h('table', { class: 'grid' },
-        h('thead', {}, h('tr', {}, h('th', { class: 'corner', 'aria-label': 'Row' }),
-          columns.map((column) => h('th', { scope: 'col' }, column)))),
-        h('tbody', {}, body))));
+    h('div', { id: 'sheet-panel', class: 'grid-panel', role: 'tabpanel', 'aria-labelledby': `sheet-tab-${sheetIndex}` },
+      sheet.is_reference ? h('p', { class: 'fineprint' }, 'Reference sheet: kept in the report and excluded from extraction.') : null,
+      h('p', { class: 'grid-status', role: 'status' }, status),
+      hidden ? h('p', { class: 'fineprint' },
+        `Showing the first ${columns.length} populated columns; ${hidden} more are not drawn.`) : null,
+      h('div', { class: 'grid-scroll', dataset: { keepScroll: 'grid' } },
+        h('table', { class: 'grid' },
+          h('thead', {}, h('tr', {}, h('th', { class: 'corner', 'aria-label': 'Row' }),
+            columns.map((column, index) => h('th', { scope: 'col', class: colClass(index) }, column)))),
+          h('tbody', {}, body)))));
 }
 
 // ---------------------------------------------------------------- document detail
@@ -311,12 +351,13 @@ export function renderDocument(doc, ctx) {
         h('div', {}, h('dt', {}, 'Attempts'), h('dd', { class: 'num' }, formatInteger(doc.ledger.attempts))),
         h('div', {}, h('dt', {}, 'Tokens'), h('dd', { class: 'num' },
           `${formatInteger(doc.ledger.input_tokens)} in · ${formatInteger(doc.ledger.output_tokens)} out`)),
-        h('div', {}, h('dt', {}, 'Est. cost'), h('dd', { class: 'num' }, formatCost(doc.ledger.estimated_cost_usd)))),
+        h('div', {}, h('dt', {}, 'Est. cost'), h('dd', { class: 'num' }, formatCost(doc.ledger.estimated_cost_usd))),
+        h('div', {}, h('dt', {}, 'Unpriced attempts'), h('dd', { class: 'num' }, formatInteger(doc.ledger.unpriced_attempts)))),
       h('ul', { class: 'reasons', 'aria-label': 'Decision reasons' }, decision.reasons.map((code) =>
         h('li', { class: 'reason', title: code }, reasonLabel(code), mono(code, 'reason__code'))))),
     doc.source_failures.length ? h('section', { class: 'block' },
       h('h4', { class: 'block__title' }, 'Source failures'),
-      issueList(doc, doc.source_failures, 'source', ctx, 'hard')) : null,
+      issueList(doc, doc.source_failures, 'source', ctx, 'hard', 'source failure ')) : null,
     h('section', { class: 'block' },
       h('h4', { class: 'block__title' }, 'Accepted formulas'),
       decision.formulas.length
@@ -340,6 +381,7 @@ export function renderDocumentList(documents, selected, actions) {
       type: 'button',
       class: 'doc-item',
       'aria-current': index === selected ? 'true' : null,
+      dataset: { focusKey: `doc:${index}` },
       onclick: () => actions.selectDocument(index),
     },
     h('span', { class: 'doc-item__file mono' }, info.file),
@@ -374,6 +416,7 @@ export function renderInjections(injections, openId, actions, detailFor) {
           type: 'button',
           class: 'button button--ghost',
           'aria-expanded': String(open),
+          dataset: { focusKey: `injection:${info.id}` },
           onclick: () => actions.toggleInjection(injection.id),
         }, open ? 'Hide report' : 'Inspect report')),
       open ? h('div', { class: 'injection__detail' }, detailFor(injection.report)) : null);

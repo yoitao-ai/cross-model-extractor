@@ -110,7 +110,8 @@ pre { margin: 0; }
 .dropzone h2 { font: 600 20px/1.2 var(--serif); }
 .dropzone p { color: var(--ink-2); max-width: 60ch; }
 .boot-note { font-size: 13px; padding: 10px 14px; border-radius: var(--radius); background: var(--review-bg); color: var(--review); }
-.js-ready .boot-note { display: none; }
+.js-ready .no-js { display: none; }
+:root:not(.js-ready) .needs-js { display: none; }
 
 .error {
   margin: 16px 32px 0;
@@ -323,9 +324,22 @@ pre { margin: 0; }
   border-radius: var(--radius);
   background: var(--panel);
 }
-button.cite { cursor: pointer; }
-button.cite:hover { border-color: var(--rule-strong); background: #fffdf6; }
-.cite[aria-pressed="true"] { border-color: var(--hit-edge); background: var(--hit-row); box-shadow: inset 0 0 0 1px var(--hit-edge); }
+.cite__head { display: flex; gap: 8px; align-items: flex-start; }
+.cite__head > :first-child { flex: 1; min-width: 0; }
+.cite__locate {
+  flex: none;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.cite__locate:hover { color: var(--ink); background: #fffdf6; }
+.cite__locate[aria-pressed="true"] { border-color: var(--hit-edge); background: var(--hit-cell); color: var(--ink); }
+.cite--active { border-color: var(--hit-edge); background: var(--hit-row); box-shadow: inset 0 0 0 1px var(--hit-edge); }
 .cite--hard { border-left-color: var(--incomplete); }
 .cite--missing { border-left-color: var(--review); }
 .cite--formula { border-left-color: var(--pass); }
@@ -419,6 +433,7 @@ button.cite:hover { border-color: var(--rule-strong); background: #fffdf6; }
 }
 .grid .corner { left: 0; z-index: 3; }
 .grid tr.gap-before > * { border-top: 2px dashed var(--rule-strong); }
+.grid .gap-left { border-left: 2px dashed var(--rule-strong); }
 .grid tr.hit-row > td { background: var(--hit-row); }
 .grid tr.hit-row > th { background: var(--hit-cell); color: var(--ink); }
 .grid td.hit-cell { background: var(--hit-cell); box-shadow: inset 0 0 0 2px var(--hit-edge); font-weight: 700; }

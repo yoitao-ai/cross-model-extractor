@@ -1,15 +1,6 @@
-// Pure, DOM-free helpers that turn a schema version 1 report into view data.
-// Every string taken from a report is returned unchanged; escaping is the
-// renderer's job, and the renderer only uses DOM text APIs.
-
-export const SCHEMA_VERSION = 1;
-
-export const STATUSES = [
-  'AUTO_PASS',
-  'AUTO_PASS_AFTER_RECHECK',
-  'NEEDS_REVIEW',
-  'MODEL_INCOMPLETE',
-];
+// Pure, DOM-free helpers that turn a validated schema version 1 report into
+// view data. Every string taken from a report is returned unchanged; escaping is
+// the renderer's job, and the renderer only uses DOM text APIs.
 
 export const STATUS_META = {
   AUTO_PASS: { label: 'Passed', tone: 'pass', glyph: '✓' },
@@ -35,122 +26,32 @@ export const REASON_LABELS = {
 
 export const ROLE_LABELS = { A: 'Model A', B: 'Model B', C: 'Model C' };
 
-export class ReportError extends Error {}
+// ---------------------------------------------------------------- loading
 
-// ---------------------------------------------------------------- validation
-
-const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
-const isInteger = (value) => Number.isInteger(value);
-
-function checkLedger(ledger, path, errors) {
-  if (!isObject(ledger)) return errors.push(`${path} must be an object.`);
-  for (const key of ['attempts', 'input_tokens', 'output_tokens', 'unpriced_attempts']) {
-    if (!isInteger(ledger[key])) errors.push(`${path}.${key} must be an integer.`);
-  }
-  if (typeof ledger.estimated_cost_usd !== 'number') {
-    errors.push(`${path}.estimated_cost_usd must be a number.`);
-  }
-}
-
-function checkDocument(doc, path, errors) {
-  if (!isObject(doc)) return errors.push(`${path} must be an object.`);
-  if (typeof doc.file !== 'string') errors.push(`${path}.file must be a string.`);
-  for (const key of ['sheets', 'source_failures', 'runs']) {
-    if (!Array.isArray(doc[key])) errors.push(`${path}.${key} must be an array.`);
-  }
-  if (typeof doc.checkpoint_hit !== 'boolean') errors.push(`${path}.checkpoint_hit must be a boolean.`);
-  checkLedger(doc.ledger, `${path}.ledger`, errors);
-  const decision = doc.decision;
-  if (!isObject(decision)) return errors.push(`${path}.decision must be an object.`);
-  if (!STATUSES.includes(decision.status)) {
-    errors.push(`${path}.decision.status has an unknown value.`);
-  }
-  if (!Array.isArray(decision.reasons)) errors.push(`${path}.decision.reasons must be an array.`);
-  if (!Array.isArray(decision.formulas)) errors.push(`${path}.decision.formulas must be an array.`);
-  (Array.isArray(doc.sheets) ? doc.sheets : []).forEach((sheet, index) => {
-    const at = `${path}.sheets[${index}]`;
-    if (!isObject(sheet) || typeof sheet.name !== 'string' || !Array.isArray(sheet.rows)) {
-      errors.push(`${at} must have a string name and a rows array.`);
-    } else if (!sheet.rows.every((row) => isObject(row) && isInteger(row.number) && isObject(row.cells))) {
-      errors.push(`${at}.rows must hold objects with an integer number and a cells object.`);
+/**
+ * Run report loads so that only the newest one can change the page. An older
+ * load that finishes or fails after a newer one started is ignored, so a slow
+ * sample fetch cannot replace a report the user picked, or report an error
+ * over it. `read` returns a validated report; `context` is passed through.
+ */
+export function createLoader({ onReport, onError }) {
+  let latest = 0;
+  return async function startLoad(read, context) {
+    const token = ++latest;
+    let report;
+    try {
+      report = await read();
+    } catch (error) {
+      if (token === latest) onError(error, context);
+      return;
     }
-  });
-  (Array.isArray(doc.runs) ? doc.runs : []).forEach((run, index) => {
-    if (!isObject(run) || !['A', 'B', 'C'].includes(run.role) || !Array.isArray(run.attempts)) {
-      errors.push(`${path}.runs[${index}] must have a role of A, B or C and an attempts array.`);
-    }
-  });
-}
-
-/** Validate a parsed report. Returns the same object or throws ReportError. */
-export function validateReport(data) {
-  if (!isObject(data)) throw new ReportError('The report must be a JSON object.');
-  if (data.schema_version !== SCHEMA_VERSION) {
-    const found = JSON.stringify(data.schema_version ?? null);
-    throw new ReportError(
-      `Unsupported schema_version ${found}. This viewer reads schema_version ${SCHEMA_VERSION}.`,
-    );
-  }
-  const errors = [];
-  const summary = data.summary;
-  if (!isObject(summary)) {
-    errors.push('summary must be an object.');
-  } else {
-    for (const key of ['total_files', 'processed_files', 'checkpoint_hits']) {
-      if (!isInteger(summary[key])) errors.push(`summary.${key} must be an integer.`);
-    }
-    if (!isObject(summary.status_counts)) {
-      errors.push('summary.status_counts must be an object.');
-    } else {
-      for (const status of STATUSES) {
-        if (!isInteger(summary.status_counts[status])) {
-          errors.push(`summary.status_counts.${status} must be an integer.`);
-        }
-      }
-    }
-    checkLedger(summary.ledger, 'summary.ledger', errors);
-    checkLedger(summary.current_run_ledger, 'summary.current_run_ledger', errors);
-  }
-  if (!Array.isArray(data.documents)) {
-    errors.push('documents must be an array.');
-  } else {
-    data.documents.forEach((doc, index) => checkDocument(doc, `documents[${index}]`, errors));
-  }
-  if (!Array.isArray(data.injected_errors)) {
-    errors.push('injected_errors must be an array.');
-  } else {
-    data.injected_errors.forEach((item, index) => {
-      const at = `injected_errors[${index}]`;
-      if (!isObject(item)) return errors.push(`${at} must be an object.`);
-      for (const key of ['id', 'description', 'expected_issue']) {
-        if (typeof item[key] !== 'string') errors.push(`${at}.${key} must be a string.`);
-      }
-      if (!STATUSES.includes(item.expected_status)) errors.push(`${at}.expected_status has an unknown value.`);
-      if (typeof item.passed !== 'boolean') errors.push(`${at}.passed must be a boolean.`);
-      checkDocument(item.report, `${at}.report`, errors);
-    });
-  }
-  if (errors.length) {
-    const shown = errors.slice(0, 6);
-    if (errors.length > shown.length) shown.push(`…and ${errors.length - shown.length} more.`);
-    throw new ReportError(`The report does not match the expected shape:\n${shown.join('\n')}`);
-  }
-  return data;
-}
-
-/** Parse JSON text and validate it. Throws ReportError with a readable message. */
-export function parseReport(text) {
-  let data;
-  try {
-    data = JSON.parse(text);
-  } catch (error) {
-    throw new ReportError(`The file is not valid JSON: ${error.message}`);
-  }
-  return validateReport(data);
+    if (token === latest) onReport(report, context);
+  };
 }
 
 // ---------------------------------------------------------------- formatting
 
+const isInteger = (value) => Number.isInteger(value);
 const integerFormat = new Intl.NumberFormat('en-US');
 const costFormat = new Intl.NumberFormat('en-US', {
   style: 'currency',
@@ -199,30 +100,29 @@ export function columnNumber(letters) {
   return number;
 }
 
-/** 1 -> "A", 27 -> "AA". */
-export function columnLetters(number) {
-  let letters = '';
-  for (let n = number; n > 0; n = Math.floor((n - 1) / 26)) {
-    letters = String.fromCharCode(65 + ((n - 1) % 26)) + letters;
-  }
-  return letters;
-}
-
 /** Parse an unqualified A1 address such as "C4". Returns null for anything else. */
 export function parseA1(address) {
   const match = /^([A-Z]{1,3})([1-9]\d*)$/.exec(String(address));
   return match ? { column: match[1], row: Number(match[2]) } : null;
 }
 
-/** Column letters from A to the widest populated column of a sheet. */
-export function sheetColumns(sheet) {
-  let widest = 0;
+/** Grid columns are capped so one far-off cell cannot build a giant table. */
+export const MAX_GRID_COLUMNS = 200;
+
+/**
+ * Populated column letters of a sheet in column order, such as A, B, AA, XFD.
+ * Empty columns in between are skipped, so the cost is O(populated columns).
+ * Returns at most `limit` columns and the number left out.
+ */
+export function sheetColumns(sheet, limit = MAX_GRID_COLUMNS) {
+  const letters = new Set();
   for (const row of sheet.rows) {
     for (const key of Object.keys(row.cells)) {
-      if (/^[A-Z]{1,3}$/.test(key)) widest = Math.max(widest, columnNumber(key));
+      if (/^[A-Z]{1,3}$/.test(key)) letters.add(key);
     }
   }
-  return Array.from({ length: widest }, (_, index) => columnLetters(index + 1));
+  const all = [...letters].sort((a, b) => columnNumber(a) - columnNumber(b));
+  return { columns: all.slice(0, limit), hidden: Math.max(0, all.length - limit) };
 }
 
 // ---------------------------------------------------------------- citations and highlights
@@ -258,15 +158,17 @@ export function resolveCitation(doc, citation) {
   if (!result.documentLevel && !sheet) {
     result.missing.push({ kind: 'sheet', label: `Sheet "${citation.sheet}"` });
   }
-  const existingRows = new Set(sheet ? sheet.rows.map((row) => row.number) : []);
-  const width = sheet ? sheetColumns(sheet).length : 0;
+  // A cell exists only when its own row holds that column key. A blank cell is
+  // absent from the row, while 0, false and "" are real values.
+  const rowsByNumber = new Map(sheet ? sheet.rows.map((row) => [row.number, row]) : []);
   for (const number of rows) {
-    if (existingRows.has(number)) result.rows.push(number);
+    if (rowsByNumber.has(number)) result.rows.push(number);
     else result.missing.push({ kind: 'row', label: `Row ${number}` });
   }
   for (const address of cells) {
     const parsed = parseA1(address);
-    if (parsed && existingRows.has(parsed.row) && columnNumber(parsed.column) <= width) {
+    const row = parsed ? rowsByNumber.get(parsed.row) : undefined;
+    if (row && Object.hasOwn(row.cells, parsed.column)) {
       result.cells.push(address);
     } else {
       result.missing.push({ kind: 'cell', label: `Cell ${address}` });
@@ -304,6 +206,22 @@ export function attemptTimeline(run) {
     outputTokens: attempt.usage ? attempt.usage.output_tokens : null,
     cost: attempt.estimated_cost_usd,
   }));
+}
+
+/**
+ * Output-level model and usage, each returned only when it adds to what the run
+ * card already shows: the run model and the usage of the last successful attempt.
+ */
+export function outputExtras(run) {
+  const output = run.output;
+  if (!output) return { model: null, usage: null };
+  const lastOk = run.attempts.findLast((attempt) => attempt.outcome === 'ok');
+  const sameUsage = (a, b) => Boolean(a && b)
+    && a.input_tokens === b.input_tokens && a.output_tokens === b.output_tokens;
+  return {
+    model: output.model !== run.model ? output.model : null,
+    usage: output.usage && !sameUsage(output.usage, lastOk?.usage) ? output.usage : null,
+  };
 }
 
 /** Hard failures and missing rows of a run, tagged by kind. */

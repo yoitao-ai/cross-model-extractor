@@ -10,9 +10,11 @@ Nullable values are JSON `null`. Counts and one-based spreadsheet row numbers ar
 When serving the repository root over HTTP, the page at `viewer/` can fetch
 `../examples/output/report.json`. Check the HTTP status and parse the body as JSON.
 Also accept a local report through a file picker and drag-and-drop. Read the selected file
-with `File.text()` and pass the parsed object to the same renderer. Refuse unsupported
-schema versions and show a readable message if parsing or basic shape validation fails.
-This also supports loading a local report when the browser blocks fetch from a `file:` URL.
+with `File.text()` and pass the parsed object to the same renderer. Only the newest load,
+sample or local, may replace the report or show an error. Refuse unsupported schema versions
+and show a readable, path-specific message if parsing or shape validation fails, keeping the
+current report. The file picker and drag-and-drop need the JavaScript module to run, and
+browsers block modules on `file:` URLs, so serve the page over HTTP.
 Treat report text and cells as data and render them with text APIs such as `textContent`.
 
 ## Object shapes
@@ -74,7 +76,8 @@ include `SOURCE_HARD_FAILURE`, `SOURCE_READ_ERROR`, `MODEL_HARD_FAILURE`,
 Resolve an issue through the exact `sheet` name first. Highlight existing one-based row
 numbers from `rows` and individual unqualified A1 addresses from `cells` on that sheet.
 For example, `{"sheet":"01_standard","rows":[4],"cells":["C4"]}` highlights row 4 and its
-quantity cell. If a model cited a sheet, row, or cell that does not exist, show the issue
+quantity cell. A cell exists only when its row is present and that row's `cells` object has
+the column key; `0`, `false`, and `""` are real values. If a model cited a sheet, row, or cell that does not exist, show the issue
 and citation without inventing a source row. A null sheet and empty locations are valid for
 document-level issues. Accepted formulas link their parent to `parent_cell` and their
 components to `row` on the formula's `sheet`.
